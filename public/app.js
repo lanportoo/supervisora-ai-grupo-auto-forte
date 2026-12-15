@@ -1,3 +1,4 @@
+if (location.hash.startsWith('#acesso=')) history.replaceState(null, '', '/')
 const $ = (id) => document.getElementById(id)
 const safe = (x) =>
   String(x ?? '—')
@@ -1031,7 +1032,8 @@ function watch(list) {
   const box = $('urgent')
   document.title =
     (open.length ? '(' + open.length + ') Urgência · ' : '') +
-    'Supervisora • Atendimento ao associado'
+    $('title').textContent +
+    ' · Supervisora | Grupo Auto Forte'
   box.hidden = !open.length
   const markup = open.length
     ? '<div class="row between"><strong>Possível urgência · conferir no Wit Desk</strong><span>' +

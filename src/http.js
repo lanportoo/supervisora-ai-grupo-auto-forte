@@ -2,6 +2,13 @@ import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { sessions } from './session-auth.js'
 import { snapshot } from './store.js'
+const assets = new Map([
+  ['/favicon.ico', ['favicon.ico', 'image/x-icon']],
+  ['/favicon.svg', ['favicon.svg', 'image/svg+xml']],
+  ['/apple-touch-icon.png', ['apple-touch-icon.png', 'image/png']],
+  ['/supervisora-social.png', ['supervisora-social.png', 'image/png']],
+  ['/robots.txt', ['robots.txt', 'text/plain']],
+])
 const files = new Map([
   ['/', ['index.html', 'text/html']],
   ['/login.js', ['login.js', 'text/javascript']],
@@ -14,8 +21,13 @@ export function makeServer({ demo, dbs, access, now = Date.now }) {
   return createServer(async (req, res) => {
     const respond = (code, body, type = 'application/json') => {
       res.writeHead(code, {
-        'Content-Type': type + '; charset=utf-8',
-        'Cache-Control': 'no-store',
+        'Content-Type': type.startsWith('image/')
+          ? type
+          : type + '; charset=utf-8',
+        'X-Robots-Tag': 'noindex, nofollow, noarchive',
+        'Cache-Control': type.startsWith('image/')
+          ? 'public, max-age=3600'
+          : 'no-store',
         'Content-Security-Policy':
           "default-src 'self'; font-src 'self' data:; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
         'X-Content-Type-Options': 'nosniff',
@@ -26,13 +38,23 @@ export function makeServer({ demo, dbs, access, now = Date.now }) {
     try {
       if (!demo && ['/api/entrar', '/api/sair'].includes(req.url))
         return await auth.handle(req, res, respond)
-      if (req.method !== 'GET')
+      if (req.method !== 'GET' && req.method !== 'HEAD')
         return respond(405, { error: 'Somente leitura' })
       if (
         demo &&
         !/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '')
       )
         return respond(403, {})
+      const path = req.url.split('?')[0]
+      if (assets.has(path)) {
+        const [file, type] = assets.get(path)
+        return respond(
+          200,
+          readFileSync(new URL('../public/' + file, import.meta.url)),
+          type,
+        )
+      }
+      const route = path === '/' ? '/' : req.url
       let permitted = [...dbs.keys()],
         grant
       if (!demo) {
@@ -42,7 +64,7 @@ export function makeServer({ demo, dbs, access, now = Date.now }) {
             ['/', ['login.html', 'text/html']],
             ['/login.js', ['login.js', 'text/javascript']],
             ['/style.css', ['style.css', 'text/css']],
-          ]).get(req.url)
+          ]).get(route)
           if (item)
             return respond(
               200,
@@ -53,8 +75,8 @@ export function makeServer({ demo, dbs, access, now = Date.now }) {
         }
         permitted = grant.clients
       }
-      if (files.has(req.url)) {
-        const [file, type] = files.get(req.url)
+      if (files.has(route)) {
+        const [file, type] = files.get(route)
         return respond(
           200,
           readFileSync(new URL('../public/' + file, import.meta.url)),

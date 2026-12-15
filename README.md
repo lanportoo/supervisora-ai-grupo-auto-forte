@@ -1,4 +1,4 @@
-# Supervisora 0.8
+# Supervisora 0.9
 
 Painel de supervisão do atendimento na Mundiale. O serviço web consulta bases PostgreSQL independentes para Self e Xpress. Os coletores são processos separados. Veja o [guia da Visão Geral](VISAO-07.md).
 
@@ -17,3 +17,9 @@ Para uma instalação nova, gere a configuração de acesso com `node src/init.j
 Não execute os coletores contra contas reais em desenvolvimento. O arquivo compose.vps.yaml corresponde ao ambiente de produção, com transferência habilitada em condições restritas. Os adaptadores exigem configuração por associação e sessão válida. As mensagens aos associados permanecem desativadas. A pasta deploy contém o modelo do endereço definitivo e pressupõe certificado TLS válido.
 
 Não adicione dados reais, históricos, arquivos privados, perfis de navegador, credenciais, certificados ou relatórios de produção ao Git.
+
+## Identidade e acesso temporário
+
+O endereço oficial é https://supervisora.grupoautoforte.com/. A tela de entrada e os recursos de marca são públicos. A API do painel requer login. O navegador recebe título, descrição, URL canônica, ícones e uma imagem estática para compartilhamento. O produto interno mantém a diretiva de não indexação.
+
+O atalho opcional do Mac solicita uma autorização de uso único com a senha individual guardada no Chaves. Ela expira em dois minutos ou após três erros. O código curto exige a autorização e uma data de validade configurada no arquivo privado. O login normal continua exigindo a senha principal. Para revogar os acessos temporários, remova o campo temporary da conta e recrie o serviço painel. Os atalhos locais e as credenciais não integram o repositório.

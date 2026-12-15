@@ -7,9 +7,11 @@ const windowMs = 10 * 60_000,
   ttl = 8 * 3600_000
 const cookie = '__Host-supervisora'
 export function sessions(access, now) {
-  const active = new Map(),
+  const links = new Map(),
+    active = new Map(),
     attempts = new Map()
   const forget = (t) => {
+    for (const [k, v] of links) if (t >= v.until) links.delete(k)
     for (const [k, v] of active) if (t >= v.until) active.delete(k)
     for (const [k, v] of attempts) if (t >= v.until) attempts.delete(k)
   }
@@ -92,27 +94,61 @@ export function sessions(access, now) {
       return respond(400, {})
     const login = data.login.trim().toLowerCase()
     const user = access.find((a) => a.login === login)
-    const salt = user?.salt || '00000000000000000000000000000000'
+    const shortcut =
+      typeof data.shortcut === 'string' && data.shortcut.length === 43
+    const secret = shortcut ? user?.temporary : user
+    const salt = secret?.salt || '00000000000000000000000000000000'
     const derived = await derive(data.password, salt, 32, {
       N: 32768,
       r: 8,
       p: 3,
       maxmem: 64 * 1024 * 1024,
     })
-    if (
-      !user ||
-      !(user.hash
-        ? same(user.hash, derived.toString('hex'))
-        : same(user.password, data.password))
-    )
-      return respond(401, {})
+    if (!user) return respond(401, {})
+    if (shortcut) {
+      const id = digest(data.shortcut).toString('hex')
+      const link = links.get(id)
+      if (
+        !link ||
+        link.user !== user ||
+        link.until <= now() ||
+        !secret?.hash ||
+        !(now() < secret.until)
+      )
+        return respond(401, {})
+      if (!same(secret.hash, derived.toString('hex'))) {
+        if (++link.failures >= 3) links.delete(id)
+        return respond(401, {})
+      }
+      links.delete(id)
+    } else {
+      if (
+        !(user.hash
+          ? same(user.hash, derived.toString('hex'))
+          : same(user.password, data.password))
+      )
+        return respond(401, {})
+      if (data.action === 'shortcut') {
+        if (!user.temporary?.hash || !(now() < user.temporary.until))
+          return respond(410, {})
+        for (const [id, link] of links) if (link.user === user) links.delete(id)
+        const code = randomBytes(32).toString('base64url')
+        links.set(digest(code).toString('hex'), {
+          user,
+          until: Math.min(now() + 120000, user.temporary.until),
+          failures: 0,
+        })
+        attempts.delete(ip)
+        return respond(200, { code })
+      }
+    }
     attempts.delete(ip)
     active.delete(key(req))
     if (active.size >= 5000) return respond(503, {})
     const token = randomBytes(32).toString('base64url')
     active.set(digest(cookie + '=' + token).toString('hex'), {
       user,
-      until: t + ttl,
+      until: shortcut ? Math.min(t + ttl, secret.until) : t + ttl,
     })
     set(token, ttl / 1000)
     return respond(200, { ok: true })
