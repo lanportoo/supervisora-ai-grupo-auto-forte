@@ -1,0 +1,71 @@
+name: supervisora
+services:
+  db-self:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_PASSWORD: ${ROOT_SELF:?configure}
+      POSTGRES_DB: supervisora
+      APP_KEY: ${APP_SELF:?configure}
+    volumes:
+      - dados-self:/var/lib/postgresql/data
+      - ./db/init.sh:/docker-entrypoint-initdb.d/10-app.sh:ro
+    healthcheck: &health
+      test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U postgres -d supervisora"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    restart: unless-stopped
+  db-express:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_PASSWORD: ${ROOT_EXPRESS:?configure}
+      POSTGRES_DB: supervisora
+      APP_KEY: ${APP_EXPRESS:?configure}
+    volumes:
+      - dados-express:/var/lib/postgresql/data
+      - ./db/init.sh:/docker-entrypoint-initdb.d/10-app.sh:ro
+    healthcheck: *health
+    restart: unless-stopped
+  painel:
+    build: {context: ., target: painel}
+    environment:
+      HOST: 0.0.0.0
+      DATABASE_URL_SELF: &urlself postgresql://supervisora:${APP_SELF:?configure}@db-self:5432/supervisora
+      DATABASE_URL_EXPRESS: &urlexpress postgresql://supervisora:${APP_EXPRESS:?configure}@db-express:5432/supervisora
+      ACCESS_FILE: /run/acessos.json
+    volumes:
+      - ./private/access.json:/run/acessos.json:ro
+    ports: ["127.0.0.1:${PANEL_PORT:-4178}:4178"]
+    depends_on:
+      db-self: {condition: service_healthy}
+      db-express: {condition: service_healthy}
+    restart: unless-stopped
+  leitor-self:
+    profiles: ["self"]
+    build: {context: ., target: coletor}
+    init: true
+    shm_size: 1gb
+    environment:
+      CLIENTE: self
+      DATABASE_URL_SELF: *urlself
+    volumes: ["./private/self:/app/private/self"]
+    depends_on:
+      db-self: {condition: service_healthy}
+      painel: {condition: service_started}
+    restart: "on-failure:3"
+  leitor-express:
+    profiles: ["express"]
+    build: {context: ., target: coletor}
+    init: true
+    shm_size: 1gb
+    environment:
+      CLIENTE: express
+      DATABASE_URL_EXPRESS: *urlexpress
+    volumes: ["./private/express:/app/private/express"]
+    depends_on:
+      db-express: {condition: service_healthy}
+      painel: {condition: service_started}
+    restart: "on-failure:3"
+volumes:
+  dados-self:
+  dados-express:

@@ -1,0 +1,15 @@
+node_modules/
+.demo/
+private/
+.env*
+*.log
+.DS_Store
+
+*.pem
+*.key
+*.sqlite*
+*.tgz
+*.zip
+*.command
+Previa*.html
+coverage/

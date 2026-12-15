@@ -1,0 +1,27 @@
+{
+  "name": "supervisora-atendimento",
+  "version": "0.8.0",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node src/main.js --demo",
+    "start": "node src/main.js",
+    "test": "node --test --test-concurrency=1 test/*.test.js",
+    "coletar": "node src/worker.js --once",
+    "worker": "node src/worker.js",
+    "sessao": "node src/session.js",
+    "monitor": "node src/monitor.js"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "cheerio": "1.2.0",
+    "pg": "8.23.1",
+    "playwright": "1.66.0"
+  },
+  "overrides": {
+    "css-what": "8.1.0"
+  }
+}

@@ -1,0 +1,51 @@
+<!doctype html><html lang="pt-BR"><head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Supervisora • Atendimento ao associado</title>
+<link rel="stylesheet" href="/style.css" />
+<script type="module" src="/app.js"></script>
+</head><body>
+
+<aside id="sidebar"><div class="logo"><svg class="brandmark" aria-hidden="true" viewBox="0 0 44 44"><defs><linearGradient id="flow" x1="0" y1="1" x2=".85" y2="0"><stop stop-color="#4338ca"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs><path fill="url(#flow)" d="M4 16A12 12 0 0 1 16 4h24L31 15H16a2.5 2.5 0 0 0 0 5h8l-9 9A13 13 0 0 1 4 16Z"/><path fill="#4f46e5" d="M40 28a12 12 0 0 1-12 12H4l9-11h15a2.5 2.5 0 0 0 0-5h-8l9-9a13 13 0 0 1 11 13Z"/><path fill="#9d91ff" d="m15 29 9-9 5-5-9 9z"/></svg><span>Supervisora<small>Central de supervisão</small></span></div><nav aria-label="Navegação principal"><small class="category">Atendimento</small><button data-page="0" aria-label="Visão geral" title="Visão geral"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg><span>Visão geral</span></button><button data-page="4" aria-label="Triagem" title="Triagem"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3l2.3 7 6.7 2-6.7 2.3L10 21l-2.3-6.7L1 12l6.7-2z M19 2v6m-3-3h6 M19 17v4m-2-2h4"/></svg><span>Triagem</span><b id="due" hidden></b></button><button data-page="2" aria-label="Acompanhamento" title="Acompanhamento"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2-6L3 8m0-5v5h5m4 0v5l3 2"/></svg><span>Acompanhamento</span></button><button data-page="5" aria-label="Transferências" title="Transferências"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h17l-4-4m4 4-4 4 M21 17H4l4-4m-4 4 4 4"/></svg><span>Transferências</span></button><small class="category">Gestão</small><button data-page="1" aria-label="Indicadores" title="Indicadores"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18 M8 16v-5m5 5V5m5 11V9"/></svg><span>Indicadores</span></button><button data-page="3" aria-label="Coletas" title="Coletas"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg><span>Coletas</span></button></nav>
+<div class="asideFoot">
+<button id="sound" hidden aria-pressed="false" title="Ativar som nesta aba"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></svg><span>Ativar som</span></button>
+<button id="collapse" aria-expanded="true" aria-label="Alternar menu" title="Alternar menu"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5q0-2 2-2h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2z M9 3v18"/></svg><span>Recolher menu</span></button></div>
+</aside>
+<header class="bar">
+<button id="mobileMenu" class="round" aria-expanded="false" aria-label="Menu principal"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+<div class="pageHeading"><h1 id="title">Visão geral</h1><span>Supervisora</span></div>
+<div id="query"><label class="query"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="m16 16 5 5"/></svg><input id="searchTicket" type="search" aria-label="Buscar por ticket, pedido ou fila" placeholder="Buscar ticket, pedido ou fila" maxlength="80" /></label><button hidden id="searchHint" aria-live="polite"></button></div>
+
+<label class="selectIcon org"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9h5m0 12V3h10v18M2 21h20m-4-10h3v10M11 7h.1M15 7h.1M11 11h.1M15 11h.1M12 21v-5h2v5"/></svg><select id="org" aria-label="Associação"></select></label>
+<label id="rangeLabel" class="selectIcon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M7 14h1m4 0h1m4 0h1M7 17h1m4 0h1"/></svg><select id="range" aria-label="Período de entrada na fila"><option value="">Todas as entradas</option><option value="today">Entradas de hoje</option><option value="yesterday">Entradas de ontem</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option></select></label>
+<button class="round" id="bell" aria-label="Ver alertas" title="Ver alertas"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8M10 21h4"/></svg><b id="alarm" hidden></b></button>
+<button id="account" aria-label="Informações da supervisão" aria-expanded="false" title="Informações da supervisão"><span class="avatar">SV</span><span>Supervisão</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+<div id="profile" hidden><strong id="profileName">Supervisora</strong><small id="profileOrg"></small><p id="profileStatus"></p><button id="seeSources">Ver coletas</button><button id="logout" hidden>Sair da conta</button></div>
+</header>
+<button id="veil" hidden aria-label="Fechar menu"></button>
+<main class="wrap">
+<div id="alert" role="alert"></div>
+<section id="hero">
+<div id="intro"><div class="welcomeDate" id="longDate"></div>
+<h2 id="welcome">Visão geral</h2><p id="description"></p>
+<button id="priorities"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3l2.3 7 6.7 2-6.7 2.3L10 21l-2.3-6.7L1 12l6.7-2z M19 2v6m-3-3h6 M19 17v4m-2-2h4"/></svg>Ver prioridades</button></div>
+<div id="overview"></div>
+<div id="metadata"><span id="mode">Conectando…</span><span id="pace"></span><button id="refresh" title="Consultar a última coleta"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10a8 8 0 1 0-2 7M20 4v7h-7"/></svg>Atualizar painel</button></div>
+</section>
+<div id="actions" hidden></div>
+<div id="urgent" role="alert" hidden></div>
+<section id="workspace">
+<div id="filters" hidden>
+<div class="scopeLine"><div id="segments" role="group" aria-label="Recorte da lista">
+<button data-scope="">Todos</button><button data-scope="priority">Prioridades</button><button data-scope="default">Fila default</button><button data-scope="delayed">30 min ou mais</button><button data-scope="old">24h ou mais</button>
+</div><button id="resetFilters"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v5h5M4 10a8 8 0 1 1 1 7"/></svg>Limpar filtros</button></div>
+<div class="fields"><select id="queueSelect" aria-label="Fila de atendimento"><option value="">Todas as filas</option></select>
+<select id="outcome" aria-label="Atendimento e solução"><option value="">Todos os desfechos</option><option value="unseen">Sem resposta visível</option><option value="prior">Resposta só antes da fila</option><option value="unread">Sem verificação</option><option value="yes">Resposta humana</option><option value="unknown">Solução a confirmar</option><option value="pending">Não resolvido</option><option value="confirmed">Solução confirmada</option><option value="reported">Solução informada</option><option value="closed">Finalizado no Wit</option><option value="open">Em aberto no Wit</option><option value="conflict">Dados divergentes</option></select>
+<select id="reviewFilter" aria-label="Filtrar triagem"><option value="">Todas as situações</option><option value="dispatch">Transferências</option><option value="unavailable">Sem agente disponível</option><option value="manual">Pedido a confirmar</option><option value="default">Fila default</option><option value="late">30 min a menos de 24h</option><option value="route">Rever setor</option><option value="old">24h ou mais</option></select>
+<select id="level" aria-label="Prioridade"><option value="">Todas as prioridades</option><option value="0">Urgente</option><option value="1">Prioridade</option><option value="2">Atenção</option><option value="3">Revisão</option></select>
+</div></div>
+<div class="row"><select id="period" aria-label="Período" hidden><option value="1">Hoje</option><option value="7">Últimos 7 dias</option></select><select id="channel" aria-label="Canal" hidden></select></div>
+<div id="content" tabindex="-1"></div></section>
+<footer>Supervisora &nbsp; · &nbsp; Wit Desk &nbsp; · &nbsp; Horário de Brasília &nbsp; · &nbsp; <span id="status" role="status"></span></footer>
+</main>
+<dialog id="detail"><form method="dialog"><button aria-label="Fechar">×</button></form><div id="case"></div></dialog>
+</body></html>

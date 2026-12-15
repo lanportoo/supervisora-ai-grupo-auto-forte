@@ -1,1 +1,19 @@
-# supervisora-mundiale
+# Supervisora 0.8
+
+Painel de supervisão do atendimento na Mundiale. O serviço web consulta bases PostgreSQL independentes para Self e Xpress. Os coletores são processos separados. Veja o [guia da Visão Geral](VISAO-07.md).
+
+## Desenvolvimento
+
+Requer Node.js 24. Use `npm ci` e `npm test` para instalar e testar. Os testes de navegador precisam do Chrome ou do Chromium do Playwright. O comando `npm run dev` carrega dados fictícios e escuta apenas em localhost. Para simular a interface operacional completa, execute `node scripts/preview.mjs Previa-07.html`.
+
+## Acessos
+
+A tela de login inicia uma sessão de oito horas. O servidor invalida a sessão ao sair e no reinício do painel. As sessões ficam em memória e exigem uma única instância do painel. A lista de associações permitidas vem do arquivo privado montado na VPS. O proxy HTTPS não aceita autenticação Basic externa. Preserve a filtragem dos cabeçalhos e a restrição de acesso à porta local no exemplo do Nginx.
+
+Para uma instalação nova, gere a configuração de acesso com `node src/init.js` somente em um diretório privado. As credenciais iniciais geradas ficam no arquivo de acesso do servidor, fora do repositório. As contas individuais com hash usam scrypt, salt aleatório de 16 bytes em hexadecimal e resultado de 32 bytes em hexadecimal. Os parâmetros constam de src/session-auth.js. Mantenha o arquivo com permissões restritas e recrie apenas o painel ao trocar as credenciais.
+
+## Operação
+
+Não execute os coletores contra contas reais em desenvolvimento. O arquivo compose.vps.yaml corresponde ao ambiente de produção, com transferência habilitada em condições restritas. Os adaptadores exigem configuração por associação e sessão válida. As mensagens aos associados permanecem desativadas. A pasta deploy contém o modelo do endereço definitivo e pressupõe certificado TLS válido.
+
+Não adicione dados reais, históricos, arquivos privados, perfis de navegador, credenciais, certificados ou relatórios de produção ao Git.

@@ -1,0 +1,16 @@
+[
+  {
+    "id": "self",
+    "name": "Self",
+    "transferMinutes": 15,
+    "queueMinutes": 30,
+    "zone": "America/Sao_Paulo"
+  },
+  {
+    "id": "express",
+    "name": "Express",
+    "transferMinutes": 15,
+    "queueMinutes": 30,
+    "zone": "America/Sao_Paulo"
+  }
+]

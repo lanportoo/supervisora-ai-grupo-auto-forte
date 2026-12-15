@@ -1,0 +1,59 @@
+name: supervisora-mundiale
+x-db: &db
+  mem_limit: 384m
+  cpus: "0.50"
+  pids_limit: 128
+  command: ["postgres","-c","shared_buffers=64MB","-c","max_connections=25","-c","work_mem=2MB"]
+  logging: &logs
+    driver: json-file
+    options:
+      max-size: "8m"
+      max-file: "3"
+services:
+  db-self:
+    <<: *db
+    networks: [self]
+  db-express:
+    <<: *db
+    networks: [express]
+  painel:
+    mem_limit: 384m
+    cpus: "0.75"
+    pids_limit: 128
+    logging: *logs
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    networks: [self,express,painel]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:4178/api/painel').then(r=>process.exit(r.status===401?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+  leitor-self:
+    command: ["node", "src/monitor.js"]
+    environment:
+      SUPERVISORA_TRANSFER: "on"
+    restart: unless-stopped
+    mem_limit: 1g
+    cpus: "1.0"
+    logging: *logs
+    networks: [self,saida-self]
+  leitor-express:
+    command: ["node", "src/monitor.js"]
+    environment:
+      SUPERVISORA_TRANSFER: "on"
+    restart: unless-stopped
+    mem_limit: 1g
+    cpus: "1.0"
+    logging: *logs
+    networks: [express,saida-express]
+networks:
+  self:
+    internal: true
+  express:
+    internal: true
+  painel: {}
+  saida-self: {}
+  saida-express: {}

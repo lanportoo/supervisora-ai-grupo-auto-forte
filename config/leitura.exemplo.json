@@ -1,0 +1,39 @@
+{
+  "enabled": false,
+  "client": "self",
+  "account": "",
+  "operation": "",
+  "origin": "",
+  "url": "",
+  "selectors": {
+    "ready": ".list-ready",
+    "account": ".account",
+    "operation": ".operation",
+    "total": ".count",
+    "empty": ".empty",
+    "row": ".ticket",
+    "ref": ".ref",
+    "state": ".state",
+    "queue": ".queue",
+    "channel": ".channel",
+    "opened": ".opened",
+    "changed": ".changed",
+    "text": ".request",
+    "pending": ".pending",
+    "answered": ".human",
+    "transferred": ".transfer",
+    "opens": ".opens",
+    "score": ".nps",
+    "menu": ".loop",
+    "newRequest": ".new-request",
+    "confirmed": ".confirmed",
+    "next": "a.next"
+  },
+  "states": {
+    "Pendente": "pending",
+    "Respondido": "answered",
+    "Aguardando associado": "customer",
+    "Encerrado": "closed",
+    "Solucionado": "resolved"
+  }
+}
