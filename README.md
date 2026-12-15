@@ -10,7 +10,7 @@ Cada associação tem um coletor e uma base PostgreSQL próprios na VPS. A conta
 
 ## Desenvolvimento
 
-Requer Node.js 24. Use `npm ci` e `npm test` para instalar e testar. Os testes de navegador precisam do Chrome ou do Chromium do Playwright. O comando `npm run dev` carrega dados fictícios e escuta apenas em localhost. Para simular a interface operacional completa, execute `node scripts/preview.mjs Previa-07.html`.
+Requer Node.js 24. Use `npm ci` e `npm test` para instalar e testar. Os testes de navegador precisam do Chrome ou do Chromium do Playwright. O comando `npm run dev` carrega dados fictícios e escuta apenas em localhost. Para simular a interface operacional completa, execute `node scripts/preview.mjs Previa-Supervisora-AI.html`.
 
 ## Acessos
 

@@ -101,6 +101,7 @@ test(
       await page.goto('http://localhost:4111/')
       await page.getByText('2 de 4 históricos lidos').waitFor()
       const query = page.locator('#searchTicket')
+      await page.click('#filterToggle')
       const filter = page.locator('#reviewFilter')
       await query.fill('#995')
       assert.equal(await page.locator('[data-review]').count(), 1)
@@ -187,6 +188,7 @@ test(
       assert.equal(await page.locator('[data-urgent]').count(), 1)
       await page.locator('[data-metric="yes"]').click()
       assert.equal(await page.locator('.inspect').count(), 1)
+      await page.click('#filterToggle')
       await page.locator('#outcome').selectOption('confirmed')
       assert.equal(await page.locator('.inspect').count(), 0)
       exit.outcome = {

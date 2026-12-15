@@ -178,7 +178,9 @@ export async function enrichQueue(
       for (const [ref, q] of rows
         .filter(([ref]) => pending.has(ref))
         .sort(
-          (a, b) => pending.get(a[0]).seconds - pending.get(b[0]).seconds,
+          (a, b) =>
+            Number(b[1] === 'default') - Number(a[1] === 'default') ||
+            pending.get(a[0]).seconds - pending.get(b[0]).seconds,
         )) {
         const t = pending.get(ref)
         if (!t || q !== t.queue || Date.now() >= deadline) continue

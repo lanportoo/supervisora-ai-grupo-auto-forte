@@ -212,19 +212,19 @@ export async function checkProgress(page, result, budget = 42000) {
   const rank = (t) =>
     t.queue === 'default' && !t.leftAt && t.intent?.kind === 'clear'
       ? -1
-      : !t.attempt && t.leftAt
+      : t.queue === 'default' && !t.leftAt && !t.audit
         ? 0
-        : t.analysis?.priority === 0 &&
-            (!t.audit || t.audit.status !== 'closed')
-          ? 1
-          : 2
+        : !t.attempt && t.leftAt
+          ? 0
+          : t.analysis?.priority === 0 &&
+              (!t.audit || t.audit.status !== 'closed')
+            ? 1
+            : 2
   const candidates = all
     .filter(
       (t) =>
         !t.audit ||
-        (!t.leftAt &&
-          t.queue === 'default' &&
-          ['clear', 'clarify'].includes(t.intent?.kind)) ||
+        (!t.leftAt && t.queue === 'default' && t.intent?.kind === 'clear') ||
         now - t.audit.at >=
           (t.leftAt
             ? t.audit.status === 'closed'

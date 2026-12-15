@@ -91,6 +91,8 @@ const list = Object.entries(examples).map(([id, items]) => {
         updated: at - 60000,
         tag: n === 1 ? 'assigned' : 'queued',
       }
+    if (queue === 'default') t.routing = id==='self' && n===0
+      ? {state:'unavailable',target:'assistencia-24h'} : {state:'review',target:null}
     t.outcome = decision(t)
     return t
   })
@@ -161,7 +163,7 @@ const js = read('app.js')
   )
   .replace(
     "payload.demo ? 'Dados simulados' : 'Somente leitura'",
-    "'Simulação · dados fictícios'",
+    "'Dados fictícios'",
   )
   .replace('Consulta ao banco', 'Prévia local sem conexão com a Mundiale')
   .replace('Leitura atual', 'Simulação')

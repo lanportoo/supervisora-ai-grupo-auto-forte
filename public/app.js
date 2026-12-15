@@ -105,6 +105,7 @@ function show(t) {
     safe(t.action) +
     '</div><p>Confirme a situação e o responsável no Wit Desk. Esta tela não altera o atendimento.</p>'
   $('detail').showModal()
+  $('detail').scrollTop = 0
 }
 function queue(rows) {
   const active = rows.filter((t) => t.state === 'pending')
@@ -365,10 +366,10 @@ const humanLabel = {
   unknown: 'Sem verificação',
 }
 const stateLabel = {
-  confirmed: 'Confirmada',
+  confirmed: 'Resolvido',
   reported: 'Solução informada',
   pending: 'Não resolvido',
-  unknown: 'A confirmar',
+  unknown: 'Solução a confirmar',
   conflict: 'Dados divergentes',
 }
 const witLabel = {
@@ -428,9 +429,11 @@ const routeLabels = {
   checking: 'Conferir transferência',
   sent: 'Transferência enviada',
   assigned: 'Atribuição registrada',
+  moved: 'Chegou ao setor',
+  deferred: 'Reavaliar na próxima coleta',
 }
 const didRoute = (t) =>
-  ['assigned', 'sent', 'checking'].includes(t.routing?.state)
+  ['assigned', 'sent', 'checking', 'moved'].includes(t.routing?.state)
 function routingDetail(t) {
   const r = t.routing
   if (!r) return ''
@@ -451,7 +454,15 @@ function routingDetail(t) {
         checking:
           'O resultado precisa ser conferido no Wit. Não haverá nova tentativa automática para este ticket.',
         assigned:
-          'O Wit indicou atribuição ou mudança para a fila esperada. A resposta humana é verificada separadamente.',
+          'Atribuição registrada. Confira se o associado também recebeu uma resposta.',
+        moved:
+          'O ticket chegou à fila de destino. A atribuição individual ainda não foi confirmada.',
+        deferred:
+          'O tempo de verificação terminou. A próxima coleta reavalia o ticket.',
+        audit:
+          'A auditoria não confirmou que o ticket pode ser transferido. Verifique a situação no Wit.',
+        blocked:
+          'Não foi possível validar a transferência no Wit. Confira o atendimento antes de agir.',
         sent: 'O Wit sinalizou a transferência. Acompanhe a resposta depois da mudança.',
       }[r.state] || 'Confira a situação atual no Wit antes de intervir.',
     ) +
@@ -493,11 +504,17 @@ function displayReview(t) {
           ? 'Sem interação ou abandono registrado'
           : null
   const advice =
-    o.state === 'confirmed'
-      ? 'Confira se o pedido confirmado é o atual e se a fila precisa de atualização.'
-      : o.status === 'closed' || t.leftAt
-        ? 'Conferir o desfecho na auditoria e em outros canais antes de retomar o contato.'
-        : a?.action || 'Revisar o histórico no Wit Desk.'
+    t.stale || t.retry
+      ? 'Confirme o estado atual no Wit antes de agir.'
+      : t.routing?.state === 'checking'
+        ? 'Confira a transferência no Wit antes de fazer outra tentativa.'
+        : t.routing?.state === 'unavailable'
+          ? 'Confira a escala do setor. A Supervisora vai verificar as vagas na próxima coleta.'
+          : o.state === 'confirmed'
+            ? 'Confira se o pedido confirmado é o atual e se a fila precisa de atualização.'
+            : o.status === 'closed' || t.leftAt
+              ? 'Conferir o desfecho na auditoria e em outros canais antes de retomar o contato.'
+              : a?.action || 'Revisar o histórico no Wit Desk.'
   $('case').innerHTML =
     pr(t) +
     '<h2>' +
@@ -507,6 +524,9 @@ function displayReview(t) {
     ' · #' +
     safe(t.ref) +
     '</p>' +
+    '<div class="tip"><b>Próxima ação sugerida</b><p>' +
+    safe(advice) +
+    '</p></div>' +
     '<div class="evidence"><div>' +
     humanBadge(t) +
     '<p>' +
@@ -541,11 +561,9 @@ function displayReview(t) {
     safe(a?.signs?.join(' · ') || 'Sem indício adicional.') +
     '</p>' +
     (a?.issue ? '<p>' + safe(a.issue) + '</p>' : '') +
-    '<div class="tip"><b>Próxima ação sugerida</b><p>' +
-    safe(advice) +
-    '</p></div>' +
     '<p class="fine">O horário de uma mensagem é o exibido no histórico. A análise considera até 25 mensagens visíveis, com foco na espera atual, e não inclui outros canais.</p>'
   $('detail').showModal()
+  $('detail').scrollTop = 0
 }
 function matchesReview(t) {
   const mode = $('reviewFilter').value
@@ -574,6 +592,7 @@ function matchesReview(t) {
     ).includes(q)
   )
     return false
+  if (mode === 'hold') return needsReview(t)
   if (mode === 'dispatch') return didRoute(t)
   if (mode === 'unavailable') return t.routing?.state === 'unavailable'
   if (mode === 'manual') return !t.analysis?.identified
@@ -666,54 +685,91 @@ function inScope(t) {
   if (scope === 'old') return t.seconds >= 86400
   return true
 }
-function welcome(n, total) {
-  const now = new Date(payload.time)
-  const options = { timeZone: 'America/Sao_Paulo' }
-  const d = now.toLocaleDateString('pt-BR', { ...options, dateStyle: 'full' })
-  $('longDate').textContent = d[0].toUpperCase() + d.slice(1)
-  const hour = Number(
-    now.toLocaleTimeString('pt-BR', {
-      ...options,
-      hour: '2-digit',
-      hourCycle: 'h23',
-    }),
-  )
-  $('welcome').textContent =
-    (hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite') +
-    ', supervisor'
-  $('description').textContent = !total
-    ? 'Nenhum ticket na fila para esta seleção.'
-    : n
-      ? (n === 1 ? '1 ticket precisa' : n + ' tickets precisam') +
-        ' de atenção prioritária entre ' +
-        total +
-        (total === 1 ? ' atendimento em fila.' : ' atendimentos em fila.')
-      : 'Nenhuma prioridade identificada nos históricos lidos desta seleção.'
-  $('priorities').hidden = !n
+const symbols = {
+  all: 'M4 5h16v14H4z M4 12h5l1 3h4l1-3h5',
+  priority: 'M12 3 2 20h20L12 3z M12 9v4m0 3v.2',
+  default: 'M4 20a7 7 0 0 1 14 0M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M18 6h5',
+  unseen:
+    'M21 11a9 9 0 0 1-13 8L3 21l1.5-5A9 9 0 1 1 21 11z M8 11h.1M12 11h.1M16 11h.1',
+  yes: 'M21 11a9 9 0 0 1-13 8L3 21l1.5-5A9 9 0 1 1 21 11z M8 11l3 3 5-6',
+  confirmed: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6',
+  next: 'M9 6l6 6-6 6',
 }
-const metric = (key, label, n, note) =>
-  '<button data-metric="' +
-  key +
-  '" aria-pressed="' +
-  (key === 'default'
-    ? scope === 'default'
-    : key
-      ? $('outcome').value === key
-      : !scope &&
-        ![
-          'outcome',
-          'level',
-          'reviewFilter',
-          'queueSelect',
-          'searchTicket',
-        ].some((id) => $(id).value)) +
-  '"><span>' +
-  safe(label) +
-  '</span><strong>' +
-  n +
-  '</strong><small>' +
-  safe(note) +
-  '</small></button>'
+const icon = (key) =>
+  '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+  symbols[key] +
+  '"/></svg>'
+const extras = ['range', 'queueSelect', 'reviewFilter', 'outcome', 'level']
+function toggleFilters(show) {
+  $('advanced').hidden = !show
+  $('filterToggle').setAttribute('aria-expanded', String(show))
+}
+$('filterToggle').onclick = () => toggleFilters($('advanced').hidden)
+function metric(key, label, value, hint) {
+  const active =
+    key === 'default' || key === 'priority'
+      ? scope === key
+      : key
+        ? $('outcome').value === key
+        : !scope &&
+          !extras.slice(1).some((k) => $(k).value) &&
+          !$('searchTicket').value
+  return (
+    '<button data-metric="' +
+    key +
+    '" ' +
+    (key === 'priority' ? 'id="priorities" ' : '') +
+    'aria-pressed="' +
+    active +
+    '" title="' +
+    safe(hint) +
+    '"><span>' +
+    icon(key || 'all') +
+    safe(label) +
+    '</span><strong>' +
+    value +
+    '</strong></button>'
+  )
+}
+const firstWord = (value) => String(value).split(' ')[0]
+const queueName = (name) =>
+  ({
+    default: 'Default',
+    'assistencia-24h': 'Assistência 24h',
+    financeiro: 'Financeiro',
+    comercial: 'Comercial',
+    cobranca: 'Cobrança',
+    eventos: 'Eventos',
+    'call-center': 'Call center',
+    revistoria: 'Revistoria',
+    indenizacao: 'Indenização',
+    'sac/ouvidoria': 'SAC e ouvidoria',
+  })[name] || name
+function needsReview(t) {
+  return (
+    t.queue === 'default' &&
+    !t.leftAt &&
+    !didRoute(t) &&
+    !['ready', 'unavailable', 'deferred'].includes(t.routing?.state) &&
+    progress(t).state !== 'confirmed' &&
+    progress(t).human !== 'yes' &&
+    t.audit?.tag !== 'assigned'
+  )
+}
+function statusText(t) {
+  if (t.stale || t.retry) return 'Revalidar leitura'
+  if (didRoute(t))
+    return routeLabels[t.routing.state] + ' · ' + queueName(t.routing.target)
+  if (t.leftAt || t.queue !== 'default') return ''
+  if (progress(t).state === 'confirmed') return ''
+  if (progress(t).human === 'yes') return 'Já houve resposta'
+  if (t.audit?.tag === 'assigned') return 'Agente atribuído'
+  if (t.routing?.state === 'unavailable')
+    return 'Sem agente · ' + queueName(t.routing.target)
+  if (!t.analysis?.identified || t.intent?.kind === 'review')
+    return 'Revisar pedido'
+  return routeLabels[t.routing?.state] || 'Conferir destino'
+}
 function liveView(list) {
   const gone = page === 2,
     dispatch = page === 5
@@ -764,7 +820,22 @@ function liveView(list) {
   const over = rows.filter((t) => t.seconds >= 1800).length
   const urgent = rows.filter((t) => t.priority <= 1).length
   const defaults = rows.filter((t) => t.queue === 'default').length
-  if (!page) welcome(urgent, rows.length)
+  const numFilters = extras.filter((key) => $(key).value).length
+  $('filterCount').hidden = !numFilters
+  $('filterCount').textContent = numFilters
+  $('resetFilters').hidden = !numFilters && !$('searchTicket').value
+  $('listName').textContent = [
+    'Atendimentos',
+    '',
+    'Saídas em 24h',
+    '',
+    'Triagem assistida',
+    'Transferências',
+  ][page]
+  $('totalVisible').textContent =
+    shown.length === rows.length
+      ? rows.length
+      : shown.length + ' de ' + rows.length
   $('searchHint').textContent = $('searchTicket').value.trim()
     ? shown.length +
       (shown.length === 1 ? ' resultado' : ' resultados') +
@@ -780,160 +851,136 @@ function liveView(list) {
     '<div class="metrics">' +
     metric(
       '',
-      dispatch ? 'Transferências' : gone ? 'Saíram em 24h' : 'Na fila',
+      dispatch ? 'Tentativas' : gone ? 'Saídas' : 'Na fila',
       rows.length,
       dispatch
         ? 'Tentativas registradas'
         : gone
-          ? 'Saídas observadas'
-          : over + ' com espera ≥ 30 min',
+          ? 'Saídas observadas em 24h'
+          : over + ' com espera de 30 min ou mais',
+    ) +
+    metric(
+      'priority',
+      'Prioridades',
+      urgent,
+      'Urgências e prioridades da seleção',
     ) +
     metric(
       'default',
       'Fila default',
       defaults,
-      dispatch || gone ? 'Última fila observada' : 'Sem responsável',
+      dispatch || gone ? 'Última fila observada' : 'Fila geral da operação',
     ) +
     metric(
       'unseen',
-      'Sem resposta visível',
+      'Sem resposta',
       count('human', 'unseen'),
-      unknown ? unknown + ' sem verificação' : 'Nos trechos lidos',
+      'Sem resposta humana visível nos trechos lidos. ' +
+        unknown +
+        ' sem verificação.',
     ) +
     metric(
       'yes',
-      'Resposta humana',
+      'Respondidos',
       count('human', 'yes'),
-      prior ? prior + ' só antes da fila' : 'Após entrar na fila',
+      'Com resposta humana após a entrada na fila. ' +
+        prior +
+        ' só antes da fila.',
     ) +
     metric(
       'confirmed',
-      'Solução confirmada',
+      'Resolvidos',
       count('state', 'confirmed'),
-      'Pelo associado',
+      'Solução confirmada pelo associado',
     ) +
     '</div>'
   $('overview')
     .querySelectorAll('button')
-    .forEach(
-      (b) =>
-        (b.onclick = () => {
-          const key = b.dataset.metric
-          clearFilters()
-          if (key === 'default') scope = 'default'
-          else $('outcome').value = key
-          render()
-          showList()
-        }),
-    )
-  const head = [
-    'Ticket',
-    'Pedido e fila',
-    dispatch
-      ? 'Espera ou saída'
-      : gone
-        ? 'Saída observada'
-        : 'Espera e entrada',
-    'Atendimento',
-    'Solução',
-    'Wit Desk',
-    'Detalhes',
-  ]
+    .forEach((b) => {
+      b.onclick = () => {
+        const key = b.dataset.metric
+        clearFilters()
+        if (key === 'default' || key === 'priority') scope = key
+        else $('outcome').value = key
+        render()
+        showList()
+      }
+    })
+  const head = ['Pedido', gone ? 'Saída' : 'Espera', 'Atendimento', 'Solução']
   const tr = (t, i) => {
-    const o = progress(t),
-      e = ev(t)
-    const info = (x, y) =>
-      '<b>' + safe(x) + '</b><small>' + safe(y) + '</small>'
-    const sub = (x, y) => x + (y ? '<small>' + safe(y) + '</small>' : '')
-    const cells = [
-      info('#' + t.ref, t.name.split(' ')[0]) + pr(t),
-      info(
-        t.analysis?.task || 'Pedido a confirmar',
-        t.queue === 'default' && !t.leftAt
-          ? 'default · sem responsável'
-          : t.queue,
-      ) +
-        (t.routing
-          ? '<small class="target">' +
-            safe(routeLabels[t.routing.state]) +
-            '</small>'
-          : '') +
-        (t.analysis?.target && t.analysis.target !== t.queue
-          ? '<small class="target">Sugerido · ' +
-            safe(t.analysis.target) +
-            '</small>'
-          : ''),
-      t.leftAt
-        ? info(date(t.leftAt), age05(t.seconds) + ' na última espera')
-        : info(age05(t.seconds), 'Desde ~' + date(entry(t))),
-      sub(
-        humanBadge(t),
-        t.stale || (t.retry && !t.audit?.evidence)
-          ? 'Revalidar leitura'
-          : o.human === 'prior'
-            ? 'Sem nova resposta'
-            : o.human === 'yes' && e?.answer
-              ? 'Agente às ' + e.answer
-              : t.leftAt && !t.audit?.evidence
-                ? 'Sem releitura após saída'
-                : e?.customer
-                  ? 'Cliente às ' + e.customer
-                  : '',
-      ),
-      sub(
-        stateBadge(t),
-        {
-          negative: 'Pendência relatada',
-          return: 'Nova interação',
-          media: 'Mídia sem transcrição',
-          customer: 'Pelo associado',
-          agent: 'Pela equipe',
-          tag: 'Etiqueta do Wit',
-        }[o.reason],
-      ),
-      sub(
-        '<b>' + safe(witLabel[o.status]) + '</b>',
-        t.audit ? date(t.audit.at) : 'Sem auditoria',
-      ),
-      '<button class="inspect" data-review="' +
-        i +
-        '" aria-label="Ver análise do ticket ' +
-        safe(t.ref) +
-        '">Ver análise <span>›</span></button>',
-    ]
+    const o = progress(t)
+    const main = t.analysis?.task || 'Pedido a confirmar'
+    const sub = statusText(t)
+    const when = t.leftAt ? date(t.leftAt) : age05(t.seconds)
+    const timing = t.leftAt
+      ? age05(t.seconds) + ' na fila'
+      : 'Desde ' + date(entry(t)).slice(-5)
+    const identity =
+      '#' + t.ref + ' · ' + firstWord(t.name) + ' · ' + queueName(t.queue)
     return (
-      '<tr>' +
-      cells
-        .map((cell, j) => '<td data-label="' + head[j] + '">' + cell + '</td>')
-        .join('') +
-      '</tr>'
+      '<li><button type="button" class="inspect ticket" data-review="' +
+      i +
+      '" aria-label="Ver análise do ticket ' +
+      safe(t.ref) +
+      ' · ' +
+      safe(main) +
+      ' · ' +
+      safe(t.name) +
+      ' · ' +
+      safe(when) +
+      ' · ' +
+      safe(humanLabel[o.human]) +
+      ' · Solução ' +
+      safe(stateLabel[o.state]) +
+      '">' +
+      '<span class="request"><span class="task">' +
+      safe(main) +
+      '</span><small>' +
+      safe(identity) +
+      '</small>' +
+      (sub ? '<span class="routing">' + safe(sub) + '</span>' : '') +
+      '</span>' +
+      '<span class="timing"><b>' +
+      safe(when) +
+      '</b><small>' +
+      safe(timing) +
+      '</small></span>' +
+      '<span class="answer">' +
+      humanBadge(t) +
+      '</span><span class="solution">' +
+      stateBadge(t) +
+      '</span>' +
+      '<span class="level">' +
+      pr(t) +
+      '</span>' +
+      icon('next') +
+      '</button></li>'
     )
   }
+  const general = rows.filter((t) => t.queue === 'default' && !t.leftAt)
+  const showDefault =
+    !gone &&
+    !dispatch &&
+    (scope === 'default' || $('queueSelect').value === 'default')
+  const help = showDefault
+    ? '<div class="summaryStatus"><b>Fila default</b> · ' +
+      general.filter(needsReview).length +
+      ' para revisar · ' +
+      general.filter((t) => t.routing?.state === 'unavailable').length +
+      ' sem agente disponível' +
+      '<br>O envio automático exige pedido claro, ticket aberto e agente disponível no setor correto.</div>'
+    : ''
   $('content').innerHTML =
-    '<div class="row between summary"><h2>' +
-    {
-      0: 'Atendimentos em fila',
-      2: 'Saídas nas últimas 24h',
-      4: 'Triagem assistida',
-      5: 'Tentativas de transferência',
-    }[page] +
-    '</h2><b>' +
-    shown.length +
-    ' de ' +
-    rows.length +
-    ' tickets</b><span>' +
-    read +
-    ' de ' +
-    rows.length +
-    ' históricos lidos' +
-    (gone ? ' após a saída' : '') +
-    '</span></div>' +
+    help +
     (shown.length
-      ? '<table class="review"><thead><tr>' +
-        head.map((x) => '<th>' + x + '</th>').join('') +
-        '</tr></thead><tbody>' +
+      ? '<div class="ticket columns" aria-hidden="true">' +
+        head
+          .concat('Prioridade', '')
+          .map((h) => '<span>' + h + '</span>')
+          .join('') +
+        '</div><ul class="tickets">' +
         shown.map(tr).join('') +
-        '</tbody></table>'
+        '</ul>'
       : '<div class="empty">' +
         (all.length
           ? 'Nenhum ticket com esses filtros.'
@@ -943,13 +990,15 @@ function liveView(list) {
               ? 'Nenhuma saída identificada nas últimas 24 horas.'
               : 'Nenhum ticket na fila da última coleta.') +
         '</div>') +
-    '<p class="fine">' +
-    (dispatch
-      ? 'A lista inclui tentativas na fila atual e nas saídas das últimas 24 horas. Confira o resultado em Ver análise. '
-      : gone
-        ? 'A saída é observada entre duas coletas. Um ticket pode continuar aberto após sair da espera. '
-        : 'O tempo em fila é medido na coleta. A entrada é estimada e pode diferir da abertura. ') +
-    'Os indicadores consideram a associação e o período de entrada. Os filtros da lista não alteram os alertas de urgência. Atendimento e solução são avaliados separadamente. A ausência de resposta no trecho lido não descarta atendimento por outro canal.</p>'
+    '<details class="fine"><summary>' +
+    read +
+    ' de ' +
+    rows.length +
+    ' históricos lidos' +
+    (gone ? ' após a saída' : '') +
+    '</summary>' +
+    '<p>Espera na última coleta. Horário de entrada estimado. Os indicadores seguem a associação e o período selecionados. A lista mostra os filtros adicionais.</p>' +
+    '<p>Sem resposta significa que não vimos uma resposta humana no histórico consultado. Pode ter havido contato por outro canal. Só o associado confirma a solução.</p></details>'
   $('content')
     .querySelectorAll('[data-review]')
     .forEach(
@@ -1033,42 +1082,55 @@ function watch(list) {
   document.title =
     (open.length ? '(' + open.length + ') Urgência · ' : '') +
     $('title').textContent +
-    ' · Supervisora | Grupo Auto Forte'
+    ' · Supervisora AI | Grupo Auto Forte'
   box.hidden = !open.length
   const markup = open.length
-    ? '<div class="row between"><strong>Possível urgência · conferir no Wit Desk</strong><span>' +
-      open.length +
-      ' ' +
-      (open.length === 1 ? 'ticket' : 'tickets') +
-      '</span></div>' +
+    ? '<div class="alertRow">' +
+      icon('priority') +
+      '<strong>' +
+      (open.length === 1
+        ? 'Possível urgência'
+        : open.length + ' possíveis urgências') +
+      '</strong>' +
+      '<button id="moreUrgent" aria-expanded="false"' +
+      (open.length === 1 ? ' hidden' : '') +
+      '>Ver todas</button></div>' +
       open
         .map(
           (t, i) =>
-            '<div class="notice"><div><b>' +
-            safe(t.name) +
-            ' · #' +
-            safe(t.ref) +
-            '</b> · ' +
+            '<div class="notice"' +
+            (i ? ' hidden' : '') +
+            '><span>' +
             safe(
-              t.analysis.identified ? t.analysis.task : 'Urgência relatada',
+              t.analysis?.identified ? t.analysis.task : 'Urgência relatada',
             ) +
-            '<small>Fila ' +
-            safe(t.queue) +
             ' · ' +
-            (t.leftAt
-              ? 'Saiu da fila · confirmar atendimento'
-              : age05(t.seconds) + ' em espera') +
-            ' · Histórico de ' +
-            date(t.analysis.at) +
-            (t.stale || t.retry ? ' · Revalidar dados anteriores' : '') +
-            '</small></div>' +
-            '<button type="button" data-urgent="' +
+            safe(firstWord(t.name)) +
+            ' #' +
+            safe(t.ref) +
+            (t.leftAt ? ' · saiu da fila' : ' · ' + safe(age05(t.seconds))) +
+            (t.stale || t.retry ? ' · revalidar' : '') +
+            '</span><button data-urgent="' +
             i +
             '">Conferir</button></div>',
         )
         .join('')
     : ''
-  if (box.innerHTML !== markup) box.innerHTML = markup
+  const expand = (on) => {
+    $('moreUrgent').textContent = on ? 'Recolher' : 'Ver todas'
+    $('moreUrgent').setAttribute('aria-expanded', String(on))
+    box.querySelectorAll('.notice').forEach((n, i) => (n.hidden = i > 0 && !on))
+  }
+  if (box.dataset.signature !== markup) {
+    const keep = $('moreUrgent')?.getAttribute('aria-expanded') === 'true'
+    box.innerHTML = markup
+    box.dataset.signature = markup
+    if (open.length) {
+      expand(keep)
+      $('moreUrgent').onclick = () =>
+        expand($('moreUrgent').getAttribute('aria-expanded') !== 'true')
+    }
+  }
   box
     .querySelectorAll('[data-urgent]')
     .forEach(
@@ -1090,7 +1152,8 @@ function watch(list) {
   $('bell').onclick = () => {
     if (open.length) {
       box.scrollIntoView({ block: 'center' })
-      box.querySelector('button').focus({ preventScroll: true })
+      if (open.length > 1) expand(true)
+      box.querySelector('[data-urgent]').focus({ preventScroll: true })
     } else {
       $('case').innerHTML =
         '<h2>Alertas</h2><p>' +
@@ -1099,6 +1162,7 @@ function watch(list) {
           : 'Nenhuma urgência identificada nas filas e nas saídas recentes da seleção.') +
         '</p>'
       $('detail').showModal()
+      $('detail').scrollTop = 0
     }
   }
   const meta = list.filter((c) => c.live?.at)
@@ -1107,7 +1171,7 @@ function watch(list) {
       (c) =>
         c.live.account.split(' ')[0] +
         ' · ' +
-        date(c.live.at) +
+        date(c.live.at).slice(-5) +
         '' +
         (c.live.missed ? ' · ' + c.live.missed + ' sem releitura' : ''),
     )
@@ -1145,7 +1209,13 @@ function render() {
     b.classList.toggle('active', i === page)
     b.setAttribute('aria-current', i === page ? 'page' : 'false')
   })
-  $('intro').hidden = page !== 0 || !live
+  if (!reviewing) toggleFilters(true)
+  else if (!$('filters').dataset.reviewing) toggleFilters(false)
+  $('filters').dataset.reviewing = reviewing ? 'on' : ''
+  $('filterToggle').hidden =
+    $('listName').hidden =
+    $('totalVisible').hidden =
+      !reviewing
   $('queueSelect').title =
     $('queueSelect').selectedOptions[0]?.textContent || ''
   $('rangeLabel').title =
@@ -1154,7 +1224,7 @@ function render() {
     'aria-label',
     'Urgências de todas as filas e saídas recentes da associação selecionada',
   )
-  $('hero').classList.toggle('tight', $('intro').hidden)
+  $('hero').hidden = live && !reviewing
   $('level').hidden = !reviewing && page !== 0
   $('filters').hidden = !reviewing && page !== 0
   for (const id of [
@@ -1169,6 +1239,7 @@ function render() {
     $(id).hidden = !reviewing
   $('profileOrg').textContent = $('org').selectedOptions[0]?.textContent
   $('profileStatus').textContent = 'Última consulta · ' + date(payload.time)
+  $('mode').classList.remove('running')
   $('mode').textContent = payload.demo ? 'Dados simulados' : 'Somente leitura'
   $('status').textContent =
     (payload.demo
@@ -1196,8 +1267,27 @@ function render() {
       day(payload.time - (Number($('period').value) - 1) * 86400000),
   )
   if (live) {
-    if (list.some((c) => c.live?.routing?.enabled))
-      $('mode').textContent = 'Transferência automática · default'
+    const auto = list.filter((c) => c.live?.routing?.enabled)
+    const paused =
+      offline ||
+      list.some((c) => c.stale || !c.live || c.live.routing?.incomplete)
+    if (auto.length)
+      $('mode').textContent = paused
+        ? 'Conferir automação'
+        : auto.length === list.length
+          ? 'Default automática'
+          : 'Default · ' + auto.map((c) => firstWord(c.name)).join(', ')
+    $('mode').classList.toggle('running', !!auto.length && !paused)
+    $('mode').title = list
+      .map(
+        (c) =>
+          firstWord(c.name) +
+          ' · ' +
+          (c.live?.routing?.enabled
+            ? 'transferências ativas'
+            : 'somente leitura'),
+      )
+      .join(' / ')
     $('channel').hidden = $('period').hidden = true
     if (reviewing) {
       liveView(list)
@@ -1284,10 +1374,7 @@ async function load() {
     render()
   } catch {
     offline = true
-    if (payload)
-      watch(
-        payload.list.filter((c) => !$('org').value || c.id === $('org').value),
-      )
+    if (payload) render()
     $('alert').textContent =
       'Falha ao consultar os dados. Confira a conexão e o acesso.'
   } finally {
@@ -1322,6 +1409,7 @@ mobile.addEventListener('change', () => menu(false))
 menu(false)
 function navigate(n) {
   clearFilters()
+  toggleFilters(false)
   $('range').value = ''
   page = n
   if (n === 4) scope = 'priority'
@@ -1336,17 +1424,12 @@ function showList() {
   $('workspace').scrollIntoView({ block: 'start' })
   $('content').focus({ preventScroll: true })
 }
-$('priorities').onclick = () => {
-  clearFilters()
-  scope = 'priority'
-  render()
-  showList()
-}
 $('segments')
   .querySelectorAll('button')
   .forEach(
     (b) =>
       (b.onclick = () => {
+        if (!b.dataset.scope) clearFilters()
         scope = b.dataset.scope
         render()
       }),

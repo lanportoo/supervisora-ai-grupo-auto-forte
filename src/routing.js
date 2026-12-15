@@ -25,9 +25,9 @@ export function allowed(t, queues, now) {
     !fresh(t.audit?.at, now) ||
     t.audit.status !== 'open' ||
     !t.audit.opened ||
-    t.audit.tag === 'assigned' ||
-    t.audit.tag === 'noContact' ||
-    t.audit.tag === 'resolved'
+    (t.attempt && t.attempt > t.audit.at) ||
+    t.audit.opened > now ||
+    t.audit.tag !== 'queued'
   )
     return 'audit'
   if (
@@ -37,7 +37,9 @@ export function allowed(t, queues, now) {
     a.evidence.masked ||
     a.evidence.unidentified ||
     a.evidence.seen ||
-    a.evidence.reason === 'return'
+    a.evidence.reason === 'return' ||
+    a.evidence.reason === 'media' ||
+    t.priorConfirmation
   )
     return 'review'
   if (
@@ -52,12 +54,19 @@ export function allowed(t, queues, now) {
     !a.identified ||
     !a.target ||
     a.target === 'default' ||
+    !a.task ||
     a.target !== t.intent?.target ||
     t.intent?.kind !== 'clear'
   )
     return 'review'
-  const sector = queues.find((q) => q.queue === a.target)
-  if (!sector || !(sector.available > 0) || !(sector.online > 0))
+  const sectors = queues.filter((q) => q.queue === a.target)
+  const [sector] = sectors
+  if (
+    sectors.length !== 1 ||
+    ![sector.available, sector.online].every(
+      (n) => Number.isInteger(n) && n > 0,
+    )
+  )
     return 'unavailable'
   return 'ready'
 }
@@ -65,7 +74,9 @@ export function selectAgent(items, target, used = new Set()) {
   return items
     .filter(
       (a) =>
-        a.name &&
+        typeof a.name === 'string' &&
+        a.name.trim() &&
+        Array.isArray(a.queues) &&
         a.status === 'Online' &&
         Number.isInteger(a.limit) &&
         a.limit > 0 &&
@@ -74,13 +85,16 @@ export function selectAgent(items, target, used = new Set()) {
         a.active < a.limit &&
         a.queues.includes(target) &&
         !used.has(a.name) &&
-        items.filter((b) => b.name === a.name).length === 1,
+        items.filter(
+          (b) =>
+            String(b.name).trim().toLowerCase() === a.name.trim().toLowerCase(),
+        ).length === 1,
     )
     .sort(
       (a, b) => a.active - b.active || a.active / a.limit - b.active / b.limit,
     )[0]
 }
-export async function roster(p, cfg) {
+async function readStaffPage(p, cfg) {
   if (p.url().split(/[?#]/)[0] !== url) return null
   return p.evaluate((cfg) => {
     const buttons = [...document.querySelectorAll('button')].filter(
@@ -112,7 +126,7 @@ export async function roster(p, cfg) {
       )
     )
       return null
-    return [...table.querySelectorAll('tbody tr')].map((tr) => {
+    const items = [...table.querySelectorAll('tbody tr')].map((tr) => {
       const v = (i) => tr.cells[i]?.innerText.trim() || ''
       const name = v(0).split('\n').at(-1).trim()
       const status = v(1).split('\n')[0]
@@ -131,7 +145,81 @@ export async function roster(p, cfg) {
         limit: m ? +m[2] : null,
       }
     })
+    const page = [...document.querySelectorAll('p')]
+      .filter((el) => el.getClientRects().length)
+      .map((el) =>
+        el.innerText.trim().match(/^(\d+)(?:[–-](\d+))? de (\d+) agentes?$/i),
+      )
+      .find(Boolean)
+    if (!page) {
+      // Só aceitar a lista sem rodapé se não houver outra página acessível.
+      if (
+        buttons.some(
+          (b) =>
+            /^(Próxima página|Página anterior)$/.test(
+              b.ariaLabel || b.innerText.trim(),
+            ) && !b.disabled,
+        )
+      )
+        return null
+      return { start: 1, end: items.length, total: items.length, items }
+    }
+    const start = +page[1],
+      end = +(page[2] || page[1]),
+      total = +page[3]
+    if (start < 1 || end > total || end - start + 1 !== items.length)
+      return null
+    return { start, end, total, items }
   }, cfg)
+}
+async function movePage(p, backwards, read, previous) {
+  const button = by(
+    p,
+    'button',
+    backwards ? 'Página anterior' : 'Próxima página',
+  )
+  if ((await button.count()) !== 1 || !(await button.isEnabled())) return null
+  await button.click({ timeout: 2000 })
+  for (let i = 0; i < 12; i++) {
+    await pause(150)
+    const current = await read()
+    if (current && current !== previous) return current
+  }
+  return null
+}
+export async function roster(p, cfg) {
+  // Verificar toda a lista antes de escolher, inclusive homônimos em outras páginas.
+  let page = await readStaffPage(p, cfg)
+  if (!page || !page.items.length) return null
+  const total = page.total,
+    staff = []
+  const step = async (back) => {
+    const old = page
+    const changed = await movePage(
+      p,
+      back,
+      async () => {
+        const next = await readStaffPage(p, cfg)
+        if (
+          !next ||
+          next.total !== total ||
+          (back ? next.end !== old.start - 1 : next.start !== old.end + 1)
+        )
+          return null
+        page = next
+        return next.start
+      },
+      old.start,
+    )
+    return !!changed
+  }
+  let budget = 40
+  while (page.start > 1) if (!budget-- || !(await step(true))) return null
+  while (true) {
+    staff.push(...page.items)
+    if (staff.length === total) return staff
+    if (!budget-- || !(await step(false))) return null
+  }
 }
 const schema =
   'CREATE TABLE IF NOT EXISTS dispatch_log (association text NOT NULL, operation text NOT NULL, ref text NOT NULL, target text NOT NULL, requested_at timestamptz NOT NULL DEFAULT now(), state text NOT NULL, PRIMARY KEY(association,operation,ref))'
@@ -163,13 +251,17 @@ async function choose(p, box, value) {
   if ((await box.innerText()).trim() !== value) throw Error('destination')
 }
 const click = async (p, name) => by(p, 'button', name).click({ timeout: 2600 })
-async function seek(p, cfg, t, pages) {
-  for (let i = 0; i < pages; i++) {
-    if (await inDefault(p, cfg, t)) return true
-    const next = by(p, 'button', 'Próxima página')
-    if ((await next.count()) !== 1 || !(await next.isEnabled())) return false
-    await next.click({ timeout: 2000 })
-    await pause(600)
+export async function seek(p, cfg, t, pages) {
+  // O candidato anterior pode ter deixado o navegador na última página.
+  const read = async () =>
+    (await visibleRows(p, cfg))?.map((row) => row[0]).join(',')
+  if (!Number.isSafeInteger(pages) || pages < 1 || pages > 100) return false
+  for (const backwards of [true, false]) {
+    for (let i = 0; i < pages; i++) {
+      if (await inDefault(p, cfg, t)) return true
+      const marker = await read()
+      if (!marker || !(await movePage(p, backwards, read, marker))) break
+    }
   }
   return false
 }
@@ -185,6 +277,9 @@ export async function dispatch(p, staff, db, r, t, used) {
     since: t.since,
     seconds: t.seconds,
     audit: t.audit,
+    attempt: t.attempt,
+    priorConfirmation: t.priorConfirmation,
+    reappeared: t.reappeared,
   }
   await analyzeRow(p, cfg, updated, r.queues)
   updated.outcome = decision(updated)
@@ -194,7 +289,9 @@ export async function dispatch(p, staff, db, r, t, used) {
     updated.analysis.task !== t.analysis.task
   )
     return 'changed'
-  const agent = selectAgent((await roster(staff, cfg)) || [], target, used)
+  const agents = await roster(staff, cfg)
+  if (!agents) return 'blocked'
+  const agent = selectAgent(agents, target, used)
   if (!agent) return 'unavailable'
   if (!(await inDefault(p, cfg, t))) return 'changed'
   const dialog = by(p, 'dialog', 'Transferir ticket #' + t.ref)
@@ -217,12 +314,14 @@ export async function dispatch(p, staff, db, r, t, used) {
       return 'changed'
     await choose(p, department, target)
     await choose(p, person, agent.name)
-    const chosen = selectAgent((await roster(staff, cfg)) || [], target, used)
+    const latest = await roster(staff, cfg)
+    if (!latest) return 'blocked'
+    const chosen = selectAgent(latest, target, used)
     if (!chosen || chosen.name !== agent.name) return 'unavailable'
     if (
       !(await inDefault(p, cfg, t)) ||
       !fresh(updated.analysis.at, Date.now(), 25000) ||
-      !fresh(updated.audit.at, Date.now()) ||
+      allowed(updated, r.queues, Date.now()) !== 'ready' ||
       (await op.innerText()).trim() !== cfg.operation ||
       (await department.innerText()).trim() !== target ||
       (await person.innerText()).trim() !== agent.name
@@ -231,18 +330,20 @@ export async function dispatch(p, staff, db, r, t, used) {
     const submit = by(dialog, 'button', 'Transferir')
     if ((await submit.count()) !== 1 || !(await submit.isEnabled()))
       return 'changed'
+    if ((await person.isDisabled()) || (await department.isDisabled()))
+      return 'blocked'
     if (!(await reserve(db, r, t))) return 'checking'
     committed = true
     used.add(agent.name)
     // Uma única tentativa. Se o retorno for inconclusivo, não reenviar.
+    // Ignorar mensagens de sucesso de um envio anterior.
+    const success = p.getByText(
+      /(?:ticket|atendimento).*transferido com sucesso|transferência realizada com sucesso/i,
+    )
+    const alreadyVisible = await success.first().isVisible()
     await submit.click({ timeout: 2200 })
     await dialog.waitFor({ state: 'hidden', timeout: 4500 })
-    const ok = await p
-      .getByText(
-        /(?:ticket|atendimento).*transferido com sucesso|transferência realizada com sucesso/i,
-      )
-      .first()
-      .isVisible()
+    const ok = !alreadyVisible && (await success.first().isVisible())
     const moved = (await visibleRows(p, cfg))?.some(
       ([id, q]) => id === t.ref && q === target,
     )
@@ -291,7 +392,14 @@ export async function intervene(p, db, r, enabled) {
         t.leftAt &&
         t.audit?.tag === 'assigned' &&
         t.audit.at > new Date(row.requested_at).getTime()
-      const state = assigned || t.queue === row.target ? 'assigned' : row.state
+      const state =
+        assigned || (row.state === 'assigned' && t.leftAt)
+          ? 'assigned'
+          : t.queue === row.target
+            ? 'moved'
+            : ['moved', 'assigned'].includes(row.state) && !t.leftAt
+              ? 'checking'
+              : row.state
       t.routing = {
         target: row.target,
         state,
@@ -313,15 +421,22 @@ export async function intervene(p, db, r, enabled) {
     await by(p, 'columnheader', 'Ticket').waitFor({ timeout: 5500 })
     await openView(staff, r.client)
     const used = new Set()
+    const capacity = new Map(
+      r.queues.map((q) => [q.queue, Math.min(q.online, q.available)]),
+    )
     for (const t of candidates) {
       if (
         Date.now() - status.at > 60000 ||
         (await p.getByRole('dialog').count())
       )
         break
-      const state = await dispatch(p, staff, db, r, t, used)
+      const target = t.analysis.target
+      const free = capacity.get(target)
+      const state =
+        free > 0 ? await dispatch(p, staff, db, r, t, used) : 'unavailable'
       t.routing.state = state
       if (['sent', 'checking'].includes(state)) {
+        capacity.set(target, free - 1)
         status.attempted++
         t.routing.at = Date.now()
       }
@@ -331,6 +446,14 @@ export async function intervene(p, db, r, enabled) {
     for (const t of tasks)
       if (t.routing.state === 'ready') t.routing.state = 'blocked'
   } finally {
+    if (enabled) {
+      for (const t of tasks) {
+        if (t.routing.state === 'blocked') status.incomplete = true
+        if (t.routing.state !== 'ready') continue
+        t.routing.state = 'deferred'
+        status.incomplete = true
+      }
+    }
     if (staff) await staff.close().catch(() => {})
   }
 }
