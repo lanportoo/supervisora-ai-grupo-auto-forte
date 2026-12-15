@@ -1,5 +1,7 @@
 # Supervisora AI Grupo Auto Forte
 
+![Supervisora AI do Grupo Auto Forte](public/supervisora-social.png)
+
 [Entrar no painel](https://supervisora.grupoautoforte.com/) · Versão 0.9
 
 A Supervisora acompanha as filas da Self e da Xpress na Mundiale. O painel diferencia a resposta de um atendente, o encerramento no Wit e a confirmação de solução pelo associado. Consulte o [guia da Visão Geral](VISAO-07.md) para interpretar os indicadores.
@@ -24,6 +26,6 @@ Não adicione dados reais, históricos, arquivos privados, perfis de navegador, 
 
 ## Identidade e acesso temporário
 
-O endereço oficial é https://supervisora.grupoautoforte.com/. A tela de entrada e os recursos de marca são públicos. A API do painel requer login. O navegador recebe título, descrição, URL canônica, ícones e uma imagem estática para compartilhamento. O produto interno mantém a diretiva de não indexação.
+O endereço oficial é https://supervisora.grupoautoforte.com/. A tela de entrada e os recursos de marca são públicos. A API do painel requer login. O navegador recebe título, descrição, URL canônica, ícones e uma imagem estática para compartilhamento. A página pública de entrada e as imagens de marca permitem indexação. O painel autenticado, a API e os links com parâmetros enviam `noindex`. Para gerar a capa de compartilhamento, execute `node scripts/social.mjs` com o Chromium do Playwright instalado ou defina `CHROME_PATH` com o caminho do Chrome.
 
 O atalho opcional do Mac solicita uma autorização de uso único com a senha individual guardada no Chaves. Ela expira em dois minutos ou após três erros. O código curto exige a autorização e uma data de validade configurada no arquivo privado. O login normal continua exigindo a senha principal. Para revogar os acessos temporários, remova o campo temporary da conta e recrie o serviço painel. Os atalhos locais e as credenciais não integram o repositório.

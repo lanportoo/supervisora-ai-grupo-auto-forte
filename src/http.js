@@ -19,12 +19,14 @@ const files = new Map([
 export function makeServer({ demo, dbs, access, now = Date.now }) {
   const auth = sessions(access, now)
   return createServer(async (req, res) => {
-    const respond = (code, body, type = 'application/json') => {
+    const respond = (code, body, type = 'application/json', publicEntry = false) => {
       res.writeHead(code, {
         'Content-Type': type.startsWith('image/')
           ? type
           : type + '; charset=utf-8',
-        'X-Robots-Tag': 'noindex, nofollow, noarchive',
+        'X-Robots-Tag': publicEntry
+          ? 'index, follow, max-image-preview:large'
+          : 'noindex, nofollow, noarchive',
         'Cache-Control': type.startsWith('image/')
           ? 'public, max-age=3600'
           : 'no-store',
@@ -52,6 +54,7 @@ export function makeServer({ demo, dbs, access, now = Date.now }) {
           200,
           readFileSync(new URL('../public/' + file, import.meta.url)),
           type,
+          type.startsWith('image/'),
         )
       }
       const route = path === '/' ? '/' : req.url
@@ -70,6 +73,7 @@ export function makeServer({ demo, dbs, access, now = Date.now }) {
               200,
               readFileSync(new URL('../public/' + item[0], import.meta.url)),
               item[1],
+              req.url === '/',
             )
           return respond(401, { error: 'Acesso restrito' })
         }

@@ -38,6 +38,9 @@ test('Login HTTPS, limite de tentativas, sessão e saída', async (t) => {
   const ck = r.headers.get('set-cookie')
   assert.match(ck, /HttpOnly; Secure; SameSite=Strict/)
   const cookie = ck.split(';')[0]
+  const panel = await fetch(url, { headers: { cookie } })
+  assert.match(panel.headers.get('x-robots-tag'), /^noindex/)
+  assert.match(await panel.text(), /name="robots" content="noindex/)
   assert.equal((await (await get(cookie)).json()).login, 'op')
   assert.equal(
     (
@@ -111,8 +114,14 @@ test('Metadados e ícones públicos, sem dados de clientes', async (t) => {
     html,
     /rel="canonical" href="https:\/\/supervisora\.grupoautoforte\.com\/"/,
   )
-  assert.match(html, /name="robots" content="noindex/)
-  assert.match(html, /og:image"/)
+  assert.match(html, /name="robots" content="index, follow/)
+  assert.match(res.headers.get('x-robots-tag'), /^index, follow/)
+  assert.match(html, /<title>Supervisora AI .*Grupo Auto Forte<\/title>/)
+  assert.match(html, /og:image" content="https:[^"]+supervisora-social.png\?v=2"/)
+  for (const path of ['/?acesso=teste', '/api/painel']) {
+    const response = await fetch(base + path)
+    assert.match(response.headers.get('x-robots-tag'), /^noindex/)
+  }
   assert(!html.includes('data-review'))
   for (const path of [
     'favicon.ico',
