@@ -1,6 +1,10 @@
-# Supervisora 0.9
+# Supervisora AI Grupo Auto Forte
 
-Painel de supervisão do atendimento na Mundiale. O serviço web consulta bases PostgreSQL independentes para Self e Xpress. Os coletores são processos separados. Veja o [guia da Visão Geral](VISAO-07.md).
+[Entrar no painel](https://supervisora.grupoautoforte.com/) · Versão 0.9
+
+A Supervisora acompanha as filas da Self e da Xpress na Mundiale. O painel diferencia a resposta de um atendente, o encerramento no Wit e a confirmação de solução pelo associado. Consulte o [guia da Visão Geral](VISAO-07.md) para interpretar os indicadores.
+
+Cada associação tem um coletor e uma base PostgreSQL próprios na VPS. A conta de cada usuário define quais associações aparecem no painel.
 
 ## Desenvolvimento
 
