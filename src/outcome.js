@@ -30,6 +30,7 @@ export function assess(history, at = Date.now(), since = null) {
   let priorAgent = false,
     unidentified = false
   let answer = null,
+    answerAt = null,
     customer = null,
     state = 'unknown',
     reason = 'none',
@@ -68,6 +69,7 @@ export function assess(history, at = Date.now(), since = null) {
       }
       seen = true
       answer = time
+      answerAt = Number.isFinite(stamp) ? stamp : null
       after = false
       if (
         closedClaim.test(s) &&
@@ -126,6 +128,7 @@ export function assess(history, at = Date.now(), since = null) {
     at,
     seen,
     answer,
+    answerAt: seen ? answerAt : null,
     customer,
     state,
     reason,

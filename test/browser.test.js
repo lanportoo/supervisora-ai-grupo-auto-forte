@@ -143,9 +143,19 @@ test(
       assert.equal(await notes(), 2)
       const ticket = other.tickets[0]
       ticket.analysis = { ...tickets[0].analysis, target: null }
+      data.list[1].scan = {
+        outcome: 'error',
+        reason: 'Formato de fila não reconhecido no Wit',
+        observed_at: Date.now(),
+      }
       data.list[1].stale = true
       await reload()
       assert.equal(await notes(), 2)
+      assert.match(
+        await page.locator('#alert').innerText(),
+        /Formato de fila.*última leitura válida/,
+      )
+      delete data.list[1].scan
       data.list[1].stale = false
       await reload()
       assert.equal(await notes(), 4)

@@ -26,6 +26,7 @@ test('Visão geral responsiva, filtros por associação e período e navegação
     assert.equal(await count(),10)
     await p.click('[data-metric="default"]')
     assert.match(await p.locator('.summaryStatus').innerText(), /1 sem agente/)
+    assert.match(await p.locator('.summaryStatus').innerText(), /conta exclusiva/)
     await p.click('[data-review="0"]')
     assert.match(await p.locator('#case').innerText(), /Sem agente disponível/)
     await p.keyboard.press('Escape')
@@ -65,6 +66,7 @@ test('Visão geral responsiva, filtros por associação e período e navegação
       if(page===2)assert.equal(await count(),6)
       if(page===5){
         assert.equal(await count(),1)
+        assert.match(await p.locator('.summaryStatus').innerText(), /Após o encaminhamento/)
         await p.locator('.inspect').first().click()
         assert.match(await p.locator('#case').innerText(),/Atribuição registrada/)
         await p.keyboard.press('Escape')

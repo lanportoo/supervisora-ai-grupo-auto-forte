@@ -434,21 +434,40 @@ const routeLabels = {
 }
 const didRoute = (t) =>
   ['assigned', 'sent', 'checking', 'moved'].includes(t.routing?.state)
+const followLabels = {
+  answered: 'Resposta humana após o encaminhamento',
+  waiting: 'Aguardando resposta humana',
+  late: 'Prazo de resposta excedido',
+  closed: 'Encerrado ou resolvido sem resposta humana visível',
+  verify: 'Resposta após a transferência a confirmar',
+}
+function followStatus(t) {
+  if (t.stale || t.retry) return 'verify'
+  return t.routing?.followUp || 'verify'
+}
 function routingDetail(t) {
   const r = t.routing
+  if (t.transferred && !didRoute(t))
+    return '<div class="routeDetail"><h3>Transferência indicada pelo Wit</h3><p>A Supervisora detectou o aviso de transferência e bloqueou um novo encaminhamento. Confirme a resposta do atendente.</p></div>'
   if (!r) return ''
   return (
     '<div class="routeDetail"><h3>Intervenção na fila default</h3>' +
     line('Encaminhamento', routeLabels[r.state]) +
     line('Destino avaliado', r.target || 'A definir') +
-    (r.at ? line('Tentativa registrada', date(r.at)) : '') +
+    (r.at
+      ? line('Tentativa registrada', date(r.at)) +
+        line('Após a tentativa', followLabels[followStatus(t)])
+      : '') +
+    (r.draft && !t.stale && !t.retry && !t.leftAt
+      ? line('Primeiro atendimento · rascunho não enviado', r.draft)
+      : '') +
     '<p>' +
     safe(
       {
         review:
           'O histórico precisa de avaliação. Evite pedir que o associado repita o que já explicou.',
         clarify:
-          'Rascunho não enviado. Olá! Sou a assistente virtual da equipe e estou à disposição. Como posso ajudar? Pode me dizer que tipo de atendimento você precisa?',
+          'O histórico não identificou o setor. O envio aguarda uma conta exclusiva no Wit.',
         unavailable:
           'O setor não tem agente elegível com capacidade confirmada. A próxima coleta reavalia a disponibilidade.',
         checking:
@@ -506,15 +525,17 @@ function displayReview(t) {
   const advice =
     t.stale || t.retry
       ? 'Confirme o estado atual no Wit antes de agir.'
-      : t.routing?.state === 'checking'
-        ? 'Confira a transferência no Wit antes de fazer outra tentativa.'
-        : t.routing?.state === 'unavailable'
-          ? 'Confira a escala do setor. A Supervisora vai verificar as vagas na próxima coleta.'
-          : o.state === 'confirmed'
-            ? 'Confira se o pedido confirmado é o atual e se a fila precisa de atualização.'
-            : o.status === 'closed' || t.leftAt
-              ? 'Conferir o desfecho na auditoria e em outros canais antes de retomar o contato.'
-              : a?.action || 'Revisar o histórico no Wit Desk.'
+      : didRoute(t) && followStatus(t) === 'late'
+        ? 'Verifique com o setor se alguém respondeu ao associado. O prazo para a primeira resposta após a transferência foi excedido.'
+        : t.routing?.state === 'checking'
+          ? 'Confira a transferência no Wit antes de fazer outra tentativa.'
+          : t.routing?.state === 'unavailable'
+            ? 'Confira a escala do setor. A Supervisora vai verificar as vagas na próxima coleta.'
+            : o.state === 'confirmed'
+              ? 'Confira se o pedido confirmado é o atual e se a fila precisa de atualização.'
+              : o.status === 'closed' || t.leftAt
+                ? 'Conferir o desfecho na auditoria e em outros canais antes de retomar o contato.'
+                : a?.action || 'Revisar o histórico no Wit Desk.'
   $('case').innerHTML =
     pr(t) +
     '<h2>' +
@@ -654,7 +675,9 @@ function liveStats(list) {
 const rankTicket = (t) =>
   progress(t).state === 'confirmed' || progress(t).status === 'closed'
     ? 3
-    : (t.analysis?.priority ?? 3)
+    : t.routing?.followUp === 'late'
+      ? Math.min(t.analysis?.priority ?? 3, 1)
+      : (t.analysis?.priority ?? 3)
 
 let scope = ''
 function clearFilters() {
@@ -671,8 +694,9 @@ function clearFilters() {
 function inRange(t) {
   const key = $('range').value
   if (!key) return true
-  if (!entry(t)) return false
-  const at = day(entry(t)),
+  const event = page === 5 ? t.routing?.at : entry(t)
+  if (!event) return false
+  const at = day(event),
     today = day(payload.time)
   if (key === 'yesterday') return at === day(payload.time - 86400000)
   const n = key === 'today' ? 1 : Number(key)
@@ -758,6 +782,9 @@ function needsReview(t) {
 }
 function statusText(t) {
   if (t.stale || t.retry) return 'Revalidar leitura'
+  if (didRoute(t) && followStatus(t) === 'late')
+    return 'Prazo excedido · ' + queueName(t.routing.target)
+  if (t.transferred && !didRoute(t)) return 'Transferência indicada pelo Wit'
   if (didRoute(t))
     return routeLabels[t.routing.state] + ' · ' + queueName(t.routing.target)
   if (t.leftAt || t.queue !== 'default') return ''
@@ -766,6 +793,7 @@ function statusText(t) {
   if (t.audit?.tag === 'assigned') return 'Agente atribuído'
   if (t.routing?.state === 'unavailable')
     return 'Sem agente · ' + queueName(t.routing.target)
+  if (t.routing?.draft) return 'Primeiro contato · rascunho'
   if (!t.analysis?.identified || t.intent?.kind === 'review')
     return 'Revisar pedido'
   return routeLabels[t.routing?.state] || 'Conferir destino'
@@ -906,15 +934,26 @@ function liveView(list) {
         showList()
       }
     })
-  const head = ['Pedido', gone ? 'Saída' : 'Espera', 'Atendimento', 'Solução']
+  const head = [
+    'Pedido',
+    dispatch ? 'Tentativa' : gone ? 'Saída' : 'Espera',
+    'Atendimento',
+    'Solução',
+  ]
   const tr = (t, i) => {
     const o = progress(t)
     const main = t.analysis?.task || 'Pedido a confirmar'
     const sub = statusText(t)
-    const when = t.leftAt ? date(t.leftAt) : age05(t.seconds)
-    const timing = t.leftAt
-      ? age05(t.seconds) + ' na fila'
-      : 'Desde ' + date(entry(t)).slice(-5)
+    const when = dispatch
+      ? date(t.routing.at)
+      : t.leftAt
+        ? date(t.leftAt)
+        : age05(t.seconds)
+    const timing = dispatch
+      ? followLabels[followStatus(t)]
+      : t.leftAt
+        ? age05(t.seconds) + ' na fila'
+        : 'Desde ' + date(entry(t)).slice(-5)
     const identity =
       '#' + t.ref + ' · ' + firstWord(t.name) + ' · ' + queueName(t.queue)
     return (
@@ -962,14 +1001,31 @@ function liveView(list) {
     !gone &&
     !dispatch &&
     (scope === 'default' || $('queueSelect').value === 'default')
-  const help = showDefault
-    ? '<div class="summaryStatus"><b>Fila default</b> · ' +
-      general.filter(needsReview).length +
-      ' para revisar · ' +
-      general.filter((t) => t.routing?.state === 'unavailable').length +
-      ' sem agente disponível' +
-      '<br>O envio automático exige pedido claro, ticket aberto e agente disponível no setor correto.</div>'
-    : ''
+  const followCount = (key) =>
+    shown.filter((t) => followStatus(t) === key).length
+  const help = dispatch
+    ? '<div class="summaryStatus"><b>Após o encaminhamento</b> · ' +
+      followCount('answered') +
+      ' com resposta humana · ' +
+      followCount('waiting') +
+      ' aguardando · ' +
+      followCount('late') +
+      ' fora do prazo · ' +
+      followCount('verify') +
+      ' a conferir · ' +
+      followCount('closed') +
+      ' encerrados ou resolvidos sem resposta visível</div>'
+    : showDefault
+      ? '<div class="summaryStatus"><b>Fila default</b> · ' +
+        general.filter(needsReview).length +
+        ' para revisar · ' +
+        general.filter((t) => t.routing?.state === 'unavailable').length +
+        ' sem agente disponível' +
+        ' · ' +
+        general.filter((t) => t.routing?.draft && !t.stale && !t.retry).length +
+        ' rascunhos' +
+        '<br>Primeiro atendimento pausado até a configuração de uma conta exclusiva no Wit. A transferência exige pedido claro e vaga no setor correto.</div>'
+      : ''
   $('content').innerHTML =
     help +
     (shown.length
@@ -1254,9 +1310,21 @@ function render() {
   $('alert').textContent = offline
     ? 'Painel sem conexão. Dados anteriores preservados.'
     : problems.length
-      ? 'Leitura incompleta ou desatualizada em ' +
-        problems.map((c) => c.name).join(', ') +
-        '. Verifique Coletas antes de interpretar os números.'
+      ? problems
+          .map(
+            (c) =>
+              c.name +
+              ' · ' +
+              (c.scan?.reason || 'Leitura desatualizada') +
+              (c.live?.at
+                ? '. Dados da última leitura válida de ' + date(c.live.at)
+                : '. Sem leitura válida disponível') +
+              (c.scan?.outcome === 'error'
+                ? '. Tentativa sem sucesso em ' + date(c.scan.observed_at)
+                : '') +
+              '.',
+          )
+          .join(' ')
       : ''
   const filtered = rows.filter(
     (t) => !$('channel').value || t.channel === $('channel').value,
@@ -1283,9 +1351,11 @@ function render() {
         (c) =>
           firstWord(c.name) +
           ' · ' +
-          (c.live?.routing?.enabled
-            ? 'transferências ativas'
-            : 'somente leitura'),
+          (c.stale || offline
+            ? 'leitura desatualizada'
+            : c.live?.routing?.enabled
+              ? 'transferências ativas'
+              : 'somente leitura'),
       )
       .join(' / ')
     $('channel').hidden = $('period').hidden = true

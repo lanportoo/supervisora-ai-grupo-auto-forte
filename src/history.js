@@ -1,5 +1,5 @@
 import { intent } from './intent.js'
-import { operations, url } from './wit.js'
+import { operations, url, waitingQueue } from './wit.js'
 import { assess, currentHistory } from './outcome.js'
 import { triage } from './triage.js'
 const button = (page, name) => page.getByRole('button', { name, exact: true })
@@ -9,7 +9,7 @@ const bubbles =
 // Confere a identidade e o vínculo da linha, inclusive quando o diálogo está aberto.
 export async function visibleRows(page, cfg) {
   if (!cfg || page.url().split(/[?#]/)[0] !== url) throw Error('origin')
-  return page.evaluate((cfg) => {
+  const rows = await page.evaluate((cfg) => {
     const buttons = [...document.querySelectorAll('button')].filter(
       (el) => el.getClientRects().length,
     )
@@ -30,6 +30,12 @@ export async function visibleRows(page, cfg) {
       r.cells[3]?.innerText.trim(),
     ])
   }, cfg)
+  return (
+    rows?.map(([ref, value]) => {
+      const { queue, transferred } = waitingQueue(value)
+      return [ref, queue, !!transferred]
+    }) ?? null
+  )
 }
 export function readBubbles(elements) {
   return elements.slice(-25).map((el) => {
@@ -50,9 +56,13 @@ export function readBubbles(elements) {
     const date = stamp.length === 16 ? stamp.slice(0, 10) : null
     const robot =
       !client &&
-      (/^(?:bot|robo|robô|sistema|automação|automacao|chatbot|ia)(?:\b|$)/i.test(
+      (/^(?:supervisora de atendimento|supervisora ia|supervisora ai|bot|robo|robô|sistema|automação|automacao|chatbot|ia)(?:\b|$)/i.test(
         sender,
       ) ||
+        /^Supervisora (?:de Atendimento|AI|IA):?$/i.test(
+          el.querySelector(':scope > p > b:first-child')?.innerText.trim() ||
+            '',
+        ) ||
         row.innerText.split('\n').some((s) => s.trim() === 'Bot'))
     const internal =
       el.matches('.bg-warning-light,.bg-error-light') ||
@@ -103,7 +113,8 @@ export function readBubbles(elements) {
 export async function analyzeRow(page, cfg, t, queues) {
   const hasRow = async () =>
     (await visibleRows(page, cfg))?.some(
-      ([ref, q]) => ref === t.ref && q === t.queue,
+      ([ref, q, moved]) =>
+        ref === t.ref && q === t.queue && moved === !!t.transferred,
     )
   if (!(await hasRow())) return
   const dlg = page.getByRole('dialog')
@@ -128,7 +139,20 @@ export async function analyzeRow(page, cfg, t, queues) {
           const active = currentHistory(current, t, at)
           t.analysis = triage(t, queues, active, at)
           t.analysis.evidence = assess(active, at, t.since)
-          if (t.queue === 'default') t.intent = intent(active, t, at)
+          if (t.queue === 'default') {
+            t.intent = intent(active, t, at)
+            // Não sugerir contato quando a janela está truncada ou há contato anterior.
+            t.analysis.contactSafe =
+              current.length < 25 &&
+              current.every(
+                (m) =>
+                  m.side === 'cliente' ||
+                  (m.side === 'bot' &&
+                    !/assistente virtual da equipe|como (?:posso|podemos) ajudar|tipo de atendimento/i.test(
+                      m.text,
+                    )),
+              )
+          }
         }
         break
       }

@@ -27,6 +27,13 @@ export function seconds(text) {
     Number(m[4])
   )
 }
+// O Wit anexa o destino à célula. Não persistir o texto da segunda linha.
+export function waitingQueue(value) {
+  const match = /^([^\r\n]+)\r?\nTransferido para [^\r\n]+$/iu.exec(value)
+  return match
+    ? { queue: match[1].trim(), transferred: true }
+    : { queue: value }
+}
 export function reconcile(client, parts) {
   const cfg = operations[client]
   if (!cfg || !parts.length) fail('identity')
@@ -61,7 +68,8 @@ export function reconcile(client, parts) {
       )
         fail('pages')
       if (!columns.every((c, i) => c === p.headers[i])) fail('layout')
-      for (const r of p.rows) {
+      for (const row of p.rows) {
+        const r = type === 'waiting' ? waitingQueue(row.queue) : row
         if (!/^[a-z0-9á-ú/ _-]{1,64}$/i.test(r.queue)) fail('queue')
         if (type === 'summary') {
           if (
@@ -78,11 +86,11 @@ export function reconcile(client, parts) {
             online: +r.online,
           })
         } else {
-          if (!/^\d{1,12}$/.test(r.ref)) fail('ticket')
+          if (!/^\d{1,12}$/.test(row.ref)) fail('ticket')
           tickets.push({
-            queue: r.queue,
-            ref: r.ref,
-            seconds: seconds(r.duration),
+            ...r,
+            ref: row.ref,
+            seconds: seconds(row.duration),
           })
         }
       }

@@ -1,5 +1,7 @@
 import { openView, operations, url } from './wit.js'
 import { visibleRows, analyzeRow } from './history.js'
+import { contactDraft, afterTransfer } from './contact.js'
+import { clients } from './config.js'
 import { decision } from './outcome.js'
 const by = (p, role, name) => p.getByRole(role, { name, exact: true })
 const pause = (ms) => new Promise((done) => setTimeout(done, ms))
@@ -13,6 +15,7 @@ export function allowed(t, queues, now) {
   if (
     !/^\d{1,12}$/.test(t.ref) ||
     t.queue !== 'default' ||
+    t.transferred ||
     t.leftAt ||
     t.retry ||
     t.reused ||
@@ -76,6 +79,7 @@ export function selectAgent(items, target, used = new Set()) {
       (a) =>
         typeof a.name === 'string' &&
         a.name.trim() &&
+        !/^supervisora (?:de atendimento|ia|ai)\b/i.test(a.name.trim()) &&
         Array.isArray(a.queues) &&
         a.status === 'Online' &&
         Number.isInteger(a.limit) &&
@@ -239,7 +243,8 @@ async function inDefault(p, cfg, t) {
   const rows = await visibleRows(p, cfg)
   return (
     rows &&
-    rows.filter(([ref, q]) => ref === t.ref && q === 'default').length === 1
+    rows.filter(([ref, q, moved]) => ref === t.ref && q === 'default' && !moved)
+      .length === 1
   )
 }
 async function choose(p, box, value) {
@@ -452,6 +457,17 @@ export async function intervene(p, db, r, enabled) {
         if (t.routing.state !== 'ready') continue
         t.routing.state = 'deferred'
         status.incomplete = true
+      }
+    }
+    const now = Date.now()
+    const limit = clients.find((c) => c.id === r.client)?.transferMinutes ?? 15
+    for (const t of [...r.tickets, ...r.followUp]) {
+      if (!t.routing) continue
+      delete t.routing.draft
+      if (t.routing.at) t.routing.followUp = afterTransfer(t, now, limit)
+      else if (!status.incomplete && !t.leftAt) {
+        const draft = contactDraft(t, t.routing.state, now)
+        if (draft) t.routing.draft = draft
       }
     }
     if (staff) await staff.close().catch(() => {})

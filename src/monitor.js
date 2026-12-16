@@ -127,6 +127,9 @@ async function run(start) {
     console.error('Etapa', stage, spot || '-', e.name)
     const msg =
       {
+        queue: 'Formato de fila não reconhecido no Wit',
+        ticket: 'Identificação do ticket não reconhecida',
+        numbers: 'Contagem da fila inválida',
         identity: 'Conta ou operação divergente',
         mismatch: 'Resumo e filas divergentes',
         layout: 'Conferir a estrutura das tabelas',

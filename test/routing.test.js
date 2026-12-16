@@ -41,6 +41,7 @@ const t = {
 test('Só roteia pedido explícito, atual e sem conflito para setor disponível', () => {
   assert.equal(allowed(t, q, now), 'ready')
   for (const override of [
+    { transferred: true },
     { reused: true },
     { retry: true },
     { attempt: now + 1 },
@@ -178,7 +179,16 @@ test(
       await staff
         .locator('tbody td:last-child')
         .evaluate((el) => (el.textContent = '1 / 30'))
-      // Simular o consumo da última vaga logo após selecionar a pessoa.
+      const cell = p.locator('tbody tr td:nth-child(4)')
+      await cell.evaluate((el) => {
+        el.innerHTML =
+          '<div>default</div><div>Transferido para Equipe Exemplo</div>'
+      })
+      assert.equal(await dispatch(p, staff, db, r, t, new Set()), 'changed')
+      assert.equal(count, 0)
+      await cell.evaluate((el) => {
+        el.textContent = 'default'
+      })
       let reads = 0
       const changedStaff = {
         url: () => staff.url(),

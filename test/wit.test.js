@@ -129,3 +129,19 @@ test('Exige conciliação com o total por fila mesmo em uma fila vazia', () => {
     0,
   )
 })
+
+test('A indicação de transferência não altera a fila nem expõe o destinatário', () => {
+  const read = (queue) =>
+    reconcile('self', [
+      summary,
+      first,
+      { ...second, rows: [{ ...second.rows[0], queue }] },
+    ])
+  const data = read('default\nTransferido para Pessoa Fictícia')
+  assert.equal(data.tickets[1].queue, 'default')
+  assert.equal(data.tickets[1].transferred, true)
+  assert(!JSON.stringify(data).includes('Pessoa Fictícia'))
+  assert.throws(() => read('default\noutra'), /queue/)
+  assert.throws(() => read('default\nTransferido para x\noutra'), /queue/)
+  assert.throws(() => read('outra\nTransferido para alguém'), /mismatch/)
+})
