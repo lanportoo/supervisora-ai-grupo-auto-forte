@@ -24,6 +24,18 @@ test('Visão geral responsiva, filtros por associação e período e navegação
     const count=()=>p.locator('[data-review]').count()
     const checkWidth=async()=>assert.deepEqual(await p.evaluate(()=>[...document.querySelectorAll('html, .scroll, #workspace, #hero, .bar')].filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.className||el.id||el.nodeName)),[])
     assert.equal(await count(),10)
+    const metrics=p.locator('.metrics button')
+    assert.deepEqual(await metrics.evaluateAll(nodes=>nodes.map(n=>n.dataset.metric)),
+      ['priority','unseen','default','','yes','confirmed'])
+    assert.deepEqual(await p.locator('.metrics [data-tone]').evaluateAll(nodes=>nodes.map(n=>n.dataset.metric)),
+      ['priority','unseen'])
+    const unseen=p.locator('[data-metric="unseen"]')
+    await unseen.focus()
+    await p.keyboard.press('Enter')
+    assert.equal(await count(),5)
+    assert.equal(await unseen.getAttribute('aria-pressed'),'true')
+    await p.click('[data-metric=""]')
+    assert.equal(await count(),10)
     await p.click('[data-metric="default"]')
     assert.match(await p.locator('.summaryStatus').innerText(), /1 sem agente/)
     assert.match(await p.locator('.summaryStatus').innerText(), /conta exclusiva/)
@@ -57,6 +69,10 @@ test('Visão geral responsiva, filtros por associação e período e navegação
     for(const w of [1440,1280,1131,1024,961,890,768,640,390,360,320]){
       await p.setViewportSize({width:w,height:844})
       await checkWidth()
+      assert.deepEqual(await metrics.evaluateAll(nodes=>nodes.filter(n=>
+        n.clientHeight<44 || n.scrollWidth>n.clientWidth+1 ||
+        n.querySelector('span').getBoundingClientRect().height > 22
+      ).map(n=>n.textContent)),[], 'KPIs em '+w+'px')
     }
     for(const page of [4,2,5,1,3,0]){
       await p.click('#mobileMenu')

@@ -10,7 +10,7 @@ button:hover,select:hover{background:#f7f7ff;border-color:#c3bfff;color:#4338ca}
 button:disabled{opacity:.65;cursor:wait}
 :focus-visible,.query:focus-within{outline:3px solid #9b91ff;outline-offset:2px}
 select{max-width:100%;appearance:none;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%2371717a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 11px center;padding-right:35px}
-.row,.top,.logo,nav,#refresh,.query,.metrics span{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.row,.top,.logo,nav,#refresh,.query{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .between{justify-content:space-between}
 #mode{display:inline-flex;align-items:center;gap:7px;font-weight:600;color:#5049c6}
 #mode:before,.tag:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block;flex:none}
@@ -172,17 +172,21 @@ h2{font-size:18px}
 .metrics,.cards,#workspace:has(.listHeading:not([hidden])),article{background:white;border-radius:16px;box-shadow:var(--shadow);border:1px solid var(--line)}
 .metrics,.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:hidden;margin-bottom:14px}
 .metrics button,.card{border:none;min-width:0;border-radius:0;display:flex;flex-direction:column;align-items:flex-start;background:white;text-align:left;gap:4px;padding:12px 9px;position:relative}
-.metrics button:not(:nth-child(3n+1)),.card+.card{border-left:1px solid var(--line)}
+.card+.card{border-left:1px solid var(--line)}
 .metrics button:nth-child(n+4){border-top:1px solid var(--line)}
-.metrics span,.card>span{font-size:11px;color:#555e76;gap:6px;line-height:1.3;font-weight:400;letter-spacing:-.025em}
-.metrics .ico{display:none;width:16px;height:16px}
-.metrics strong,.card>b{font-size:24px;font-weight:600;letter-spacing:-.05em;line-height:1.25}
-.metrics button:hover,.metrics button[aria-pressed=true]{background:#f0f0ff}
-.metrics button[aria-pressed=true]{box-shadow:inset 0 -3px var(--brand);color:var(--brand)}
-.metrics [data-metric=priority] strong,.metrics [data-metric=priority] svg{color:#c04a21}
-.metrics [data-metric=confirmed] strong,.metrics [data-metric=confirmed] svg{color:#087455}
-.metrics [data-metric=default] svg,.metrics [data-metric=yes] svg{color:var(--brand)}
-.metrics [data-metric=unseen] svg{color:#ba6803}
+.card>span{font-size:11px;color:#555e76;gap:6px;line-height:1.3;font-weight:400;letter-spacing:-.025em}
+.card>b{font-size:24px;font-weight:600;letter-spacing:-.05em;line-height:1.25}
+.metrics button{--number:var(--ink);gap:6px;padding:14px 12px;scroll-margin-top:calc(var(--header) + 12px)}
+.metrics button+button::before{content:"";position:absolute;inset:18% auto 18% 0;border-left:1px solid var(--line)}
+.metrics span{color:#535c72;font-size:12px;line-height:1.35;font-weight:500;letter-spacing:-.015em;overflow-wrap:anywhere}
+.metrics strong{display:flex;align-items:center;gap:7px;color:var(--number);font-size:26px;line-height:1.12;letter-spacing:-.04em;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;max-width:100%}
+.metrics .ico{width:17px;height:17px;flex:none;stroke-width:2}
+.metrics [data-tone=priority]{--number:#bc2942}
+.metrics [data-tone=waiting]{--number:#a45808}
+.metrics button:hover{background:#f6f7fb}
+.metrics button:hover span{color:var(--ink)}
+.metrics button[aria-pressed=true]:not([data-metric=""]){background:#f6f7fb;box-shadow:inset 0 -3px var(--number)}
+.metrics button:focus-visible{outline:2px solid var(--brand);outline-offset:-4px;border-radius:10px}
 #workspace,#urgent,#content{scroll-margin-top:calc(var(--header) + 12px)}
 #alert:not(:empty),#urgent{padding:10px 14px;margin-bottom:14px;border-radius:12px}
 #urgent{background:#fff3f2;border-color:#ffdcd9}
@@ -235,7 +239,7 @@ h2{font-size:18px}
 #advanced[hidden]{display:none}
 #content:focus:not(:focus-visible),#title:focus:not(:focus-visible){outline:none}
 #content:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
-@media(max-width:739px){.ticket .task{font-size:15px}.ticket .answer .tag,.ticket .solution .tag{font-size:12px}}
+@media(max-width:739px){.metrics button:nth-child(4)::before{display:none}.ticket .task{font-size:15px}.ticket .answer .tag,.ticket .solution .tag{font-size:12px}}
 @media(max-width:519px){.ticket{row-gap:4px}.ticket .level{align-self:center}.ticket .answer{margin-top:2px}}
 
 details.fine{padding:12px 16px}
@@ -251,7 +255,9 @@ body:has(dialog[open]){overflow:hidden}
 footer{font-size:11px}
 @media(max-width:374px){
   #segments button{font-size:11.5px;padding-inline:4px}
-  .metrics span{font-size:10.5px}
+  .metrics span{font-size:11px}
+  .metrics strong{font-size:23px;gap:4px}
+  .metrics .ico{width:15px;height:15px}
   .metrics button{padding:11px 6px}
   .listHeading h2{font-size:15px}
   #filterToggle{padding-inline:6px}
@@ -266,7 +272,6 @@ footer{font-size:11px}
 @media(min-width:520px){
   .metrics button,.card{padding:15px}
   .metrics span,.card>span{font-size:13px}
-  .metrics .ico{display:block}
   .ticket{grid-template-columns:1fr auto auto;grid-template-areas:"req time level" "answer solution solution";gap:10px 18px}
   .ticket .level{align-self:start}
   .ticket .timing{text-align:left}
@@ -293,8 +298,6 @@ footer{font-size:11px}
   .metrics{grid-template-columns:repeat(6,minmax(0,1fr));margin-bottom:20px}
   .metrics button{padding:16px 10px;gap:10px}
   .metrics button:nth-child(n+4){border-top:none}
-  .metrics button+button{border-left:1px solid var(--line)}
-  .metrics .ico{display:none}
   .metrics strong{font-size:30px}
   .metrics span{font-size:12px}
   .cards{grid-template-columns:repeat(auto-fit,minmax(165px,1fr))}
@@ -327,14 +330,14 @@ footer{font-size:11px}
 }
 @media(min-width:1120px){
   .ticket{padding-inline:22px;gap:16px}
-  .metrics .ico{display:block}
   .metrics button{padding:18px 13px}
   .ticket .answer .tag,.ticket .solution .tag,.ticket .tag{font-size:12px}
 }
 @media(min-width:1270px){
   body:not(.compact){--side:238px}
   #sidebar button{font-size:14px;gap:12px}
-  .metrics button{padding:20px}
+  .metrics button{padding:19px 22px}
+  .metrics .ico{width:20px;height:20px}
   .metrics span{font-size:13px}
   .ticket .task{font-size:15px}
   .ticket .answer .tag,.ticket .solution .tag{font-size:13px}

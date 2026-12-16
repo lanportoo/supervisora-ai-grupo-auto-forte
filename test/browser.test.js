@@ -196,6 +196,14 @@ test(
       await reload()
       await page.getByText('Acompanhamento', { exact: true }).click()
       assert.equal(await page.locator('[data-urgent]').count(), 1)
+      const highlighted = page.locator('.metrics [data-tone]')
+      assert.equal(await highlighted.count(), 1)
+      assert.equal(await highlighted.getAttribute('data-metric'), 'priority')
+      data.list[1].stale = true
+      await reload()
+      assert.equal(await highlighted.count(), 0)
+      data.list[1].stale = false
+      await reload()
       await page.locator('[data-metric="yes"]').click()
       assert.equal(await page.locator('.inspect').count(), 1)
       await page.click('#filterToggle')
@@ -210,6 +218,7 @@ test(
       await reload()
       assert.equal(await page.locator('.inspect').count(), 1)
       assert.equal(await page.locator('[data-urgent]').count(), 0)
+      assert.equal(await highlighted.count(), 0)
       await page.setViewportSize({ width: 360, height: 740 })
       assert(
         await page.evaluate(

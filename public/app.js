@@ -710,13 +710,9 @@ function inScope(t) {
   return true
 }
 const symbols = {
-  all: 'M4 5h16v14H4z M4 12h5l1 3h4l1-3h5',
   priority: 'M12 3 2 20h20L12 3z M12 9v4m0 3v.2',
-  default: 'M4 20a7 7 0 0 1 14 0M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M18 6h5',
   unseen:
     'M21 11a9 9 0 0 1-13 8L3 21l1.5-5A9 9 0 1 1 21 11z M8 11h.1M12 11h.1M16 11h.1',
-  yes: 'M21 11a9 9 0 0 1-13 8L3 21l1.5-5A9 9 0 1 1 21 11z M8 11l3 3 5-6',
-  confirmed: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6',
   next: 'M9 6l6 6-6 6',
 }
 const icon = (key) =>
@@ -729,7 +725,7 @@ function toggleFilters(show) {
   $('filterToggle').setAttribute('aria-expanded', String(show))
 }
 $('filterToggle').onclick = () => toggleFilters($('advanced').hidden)
-function metric(key, label, value, hint) {
+function metric(key, label, value, hint, tone = '') {
   const active =
     key === 'default' || key === 'priority'
       ? scope === key
@@ -743,15 +739,16 @@ function metric(key, label, value, hint) {
     key +
     '" ' +
     (key === 'priority' ? 'id="priorities" ' : '') +
+    (tone ? 'data-tone="' + tone + '" ' : '') +
     'aria-pressed="' +
     active +
     '" title="' +
     safe(hint) +
     '"><span>' +
-    icon(key || 'all') +
     safe(label) +
     '</span><strong>' +
-    value +
+    value.toLocaleString('pt-BR') +
+    (tone ? icon(key) : '') +
     '</strong></button>'
   )
 }
@@ -875,8 +872,39 @@ function liveView(list) {
     .forEach((b) =>
       b.setAttribute('aria-pressed', String(scope === b.dataset.scope)),
     )
+  // As contagens seguem o filtro completo. Só há destaque para pendências atuais.
+  const actionable = rows.filter(
+    (t) =>
+      !t.stale &&
+      !t.retry &&
+      progress(t).state !== 'confirmed' &&
+      progress(t).status !== 'closed' &&
+      (!t.leftAt || progress(t).status === 'open'),
+  )
   $('overview').innerHTML =
     '<div class="metrics">' +
+    metric(
+      'priority',
+      'Prioridades',
+      urgent,
+      'Urgências e prioridades da seleção',
+      actionable.some((t) => t.priority <= 1) ? 'priority' : '',
+    ) +
+    metric(
+      'unseen',
+      'Sem resposta',
+      count('human', 'unseen'),
+      'Sem resposta humana visível nos trechos lidos. ' +
+        unknown +
+        ' sem verificação.',
+      actionable.some((t) => progress(t).human === 'unseen') ? 'waiting' : '',
+    ) +
+    metric(
+      'default',
+      'Fila default',
+      defaults,
+      dispatch || gone ? 'Última fila observada' : 'Fila geral da operação',
+    ) +
     metric(
       '',
       dispatch ? 'Tentativas' : gone ? 'Saídas' : 'Na fila',
@@ -886,26 +914,6 @@ function liveView(list) {
         : gone
           ? 'Saídas observadas em 24h'
           : over + ' com espera de 30 min ou mais',
-    ) +
-    metric(
-      'priority',
-      'Prioridades',
-      urgent,
-      'Urgências e prioridades da seleção',
-    ) +
-    metric(
-      'default',
-      'Fila default',
-      defaults,
-      dispatch || gone ? 'Última fila observada' : 'Fila geral da operação',
-    ) +
-    metric(
-      'unseen',
-      'Sem resposta',
-      count('human', 'unseen'),
-      'Sem resposta humana visível nos trechos lidos. ' +
-        unknown +
-        ' sem verificação.',
     ) +
     metric(
       'yes',
