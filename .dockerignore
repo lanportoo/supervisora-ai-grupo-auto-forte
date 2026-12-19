@@ -4,3 +4,6 @@ private/
 .env*
 *.log
 .DS_Store
+assistant/models/
+assistant/.venv/
+.git/

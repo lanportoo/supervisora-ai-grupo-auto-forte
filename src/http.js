@@ -1,6 +1,8 @@
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { sessions } from './session-auth.js'
+import { assistant } from './assistant.js'
+import { visibleSnapshot } from './worklist.js'
 import { snapshot } from './store.js'
 const assets = new Map([
   ['/favicon.ico', ['favicon.ico', 'image/x-icon']],
@@ -12,14 +14,22 @@ const assets = new Map([
 const files = new Map([
   ['/', ['index.html', 'text/html']],
   ['/login.js', ['login.js', 'text/javascript']],
+  ['/chat.js', ['chat.js', 'text/javascript']],
+  ['/chat.css', ['chat.css', 'text/css']],
   ['/app.js', ['app.js', 'text/javascript']],
   ['/style.css', ['style.css', 'text/css']],
 ])
 
 export function makeServer({ demo, dbs, access, now = Date.now }) {
   const auth = sessions(access, now)
+  const chat = assistant({ demo, dbs, auth, now })
   return createServer(async (req, res) => {
-    const respond = (code, body, type = 'application/json', publicEntry = false) => {
+    const respond = (
+      code,
+      body,
+      type = 'application/json',
+      publicEntry = false,
+    ) => {
       res.writeHead(code, {
         'Content-Type': type.startsWith('image/')
           ? type
@@ -40,7 +50,8 @@ export function makeServer({ demo, dbs, access, now = Date.now }) {
     try {
       if (!demo && ['/api/entrar', '/api/sair'].includes(req.url))
         return await auth.handle(req, res, respond)
-      if (req.method !== 'GET' && req.method !== 'HEAD')
+      const chatApi = ['/api/chat', '/api/voz'].includes(req.url)
+      if (!chatApi && req.method !== 'GET' && req.method !== 'HEAD')
         return respond(405, { error: 'Somente leitura' })
       if (
         demo &&
@@ -79,6 +90,7 @@ export function makeServer({ demo, dbs, access, now = Date.now }) {
         }
         permitted = grant.clients
       }
+      if (chatApi) return await chat(req, grant, respond)
       if (files.has(route)) {
         const [file, type] = files.get(route)
         return respond(
@@ -93,7 +105,8 @@ export function makeServer({ demo, dbs, access, now = Date.now }) {
           permitted.map(async (id) => {
             const { client, db } = dbs.get(id)
             try {
-              return await snapshot(db, client, time)
+              const data = await snapshot(db, client, time)
+              return grant ? visibleSnapshot(data, grant) : data
             } catch {
               return {
                 id,
@@ -106,7 +119,13 @@ export function makeServer({ demo, dbs, access, now = Date.now }) {
             }
           }),
         )
-        return respond(200, { demo, time, list, login: grant?.login })
+        return respond(200, {
+          demo,
+          time,
+          list,
+          login: grant?.login,
+          chat: demo || !grant?.chatDisabled,
+        })
       }
       return respond(404, { error: 'Recurso indisponível' })
     } catch {

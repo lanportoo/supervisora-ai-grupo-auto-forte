@@ -1438,6 +1438,11 @@ async function load() {
       next.list.every((c) => c.live) &&
       JSON.stringify(next.list) === JSON.stringify(payload.list)
     payload = next
+    window.dispatchEvent(
+      new CustomEvent('supervisor-access', {
+        detail: { login: next.login, enabled: next.chat, demo: next.demo },
+      }),
+    )
     if (unchanged) {
       $('status').textContent = 'Consulta ao banco · ' + date(payload.time)
       $('profileStatus').textContent = 'Última consulta · ' + date(payload.time)

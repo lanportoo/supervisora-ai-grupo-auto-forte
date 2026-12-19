@@ -29,6 +29,15 @@ if (
     ))
 )
   throw Error('Verifique os acessos')
+if (!demo) {
+  const managers = (process.env.CHAT_MANAGERS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+  for (const user of access)
+    if (user.canFollow === undefined)
+      user.canFollow = managers.includes(user.login)
+}
 const dbs = new Map(),
   start = Date.now()
 for (const client of clients) {

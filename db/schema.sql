@@ -36,3 +36,18 @@ CREATE TABLE IF NOT EXISTS queue_readings (
   scan bigint PRIMARY KEY REFERENCES scans(id),
   details jsonb NOT NULL
 );
+
+-- Acompanhamento interno. O identificador inclui a abertura da ocorrência.
+CREATE TABLE IF NOT EXISTS supervision_events (
+  request_id text PRIMARY KEY,
+  association text NOT NULL,
+  operation text NOT NULL,
+  channel text NOT NULL,
+  ref text NOT NULL,
+  occurrence text NOT NULL,
+  actor text NOT NULL,
+  result text NOT NULL CHECK (result IN ('claimed','changed','taken')),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS supervision_one_owner
+  ON supervision_events(association,occurrence) WHERE result='claimed';

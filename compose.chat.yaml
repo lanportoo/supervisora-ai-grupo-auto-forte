@@ -1,0 +1,28 @@
+services:
+  painel:
+    environment:
+      ASSISTANT_ENGINE: http://assistente:8391
+      CHAT_MANAGERS: ${CHAT_MANAGERS:-}
+    networks: [assistente]
+  assistente:
+    build: ./assistant
+    networks: [assistente]
+    restart: unless-stopped
+    cpus: "1.5"
+    mem_limit: 1450m
+    pids_limit: 96
+    read_only: true
+    tmpfs: ["/tmp:size=32m"]
+    environment:
+      HOME: /tmp
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8391/ready',timeout=3)"]
+      interval: 20s
+      timeout: 5s
+      retries: 4
+      start_period: 60s
+networks:
+  assistente:
+    internal: true

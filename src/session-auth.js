@@ -147,11 +147,11 @@ export function sessions(access, now) {
     if (active.size >= 5000) return respond(503, {})
     const token = randomBytes(32).toString('base64url')
     active.set(digest(cookie + '=' + token).toString('hex'), {
-      user,
+      user: shortcut ? { ...user, canFollow: false } : user,
       until: shortcut ? Math.min(t + ttl, secret.until) : t + ttl,
     })
     set(token, ttl / 1000)
     return respond(200, { ok: true })
   }
-  return { current, handle }
+  return { current, handle, session: (req) => active.get(key(req)) }
 }

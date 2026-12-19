@@ -43,13 +43,13 @@ export function demoBatch(client, now) {
           channel: 'Chat do site',
           text: 'Já enviei a revistoria, vou ao Reclame Aqui',
         }),
-        sample(now, 8424, 4, 35),
+        sample(now, 8424, 4, 42, { answered: when(39), pending: when(35) }),
         sample(now, 8430, 1, 4),
       ]
     : [
         sample(now, 8412, 1, 175, { transferred: when(165) }),
         sample(now, 5014, 1, 870, { queue: 'Robô', opens: when(220) }),
-        sample(now, 5029, 5, 18, { queue: 'Default', channel: 'Chat do site' }),
+        sample(now, 5029, 5, 18, { queue: 'Comercial', channel: 'Chat do site', followUpDue: when(8) }),
         sample(now, 5032, 6, 12, { queue: 'Default' }),
         sample(now, 5036, 0, 3, {
           queue: 'Robô',

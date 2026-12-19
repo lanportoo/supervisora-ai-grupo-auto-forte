@@ -110,6 +110,7 @@ export function sanitize(raw, now) {
     ref: raw.ref,
     operation: raw.operation,
     channel: raw.channel,
+    ...(raw.followUpDue ? { followUpDue: time(raw.followUpDue) } : {}),
     queue,
     opened,
     changed,

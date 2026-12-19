@@ -13,3 +13,6 @@ private/
 *.command
 Previa*.html
 coverage/
+assistant/models/
+assistant/__pycache__/
+assistant/.venv/

@@ -32,6 +32,7 @@ export function assess(history, at = Date.now(), since = null) {
   let answer = null,
     answerAt = null,
     customer = null,
+    customerAt = null,
     state = 'unknown',
     reason = 'none',
     seen = false,
@@ -85,6 +86,7 @@ export function assess(history, at = Date.now(), since = null) {
     if (m.side !== 'cliente') continue
     if (earlier) continue
     customer = time
+    customerAt = Number.isFinite(stamp) ? stamp : null
     if (negative.test(s)) {
       if (state === 'confirmed' || asked) {
         seen = false
@@ -130,6 +132,7 @@ export function assess(history, at = Date.now(), since = null) {
     answer,
     answerAt: seen ? answerAt : null,
     customer,
+    customerAt,
     state,
     reason,
     after,
